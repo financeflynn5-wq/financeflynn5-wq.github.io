@@ -16,9 +16,9 @@ window.SITE = {
   name: "Flynn's Games",
   tagline: "Games I build live on stream. Play them free in your browser.",
   // The big spotlight card at the top of the home page (a game id from the list below)
-  // Polar Penguin Fight until midnight Eastern tonight (its launch day), then The Daily Putt from then on.
-  // To change it, set this to just one game id, like: featured: "daily-putt",
-  featured: Date.now() < Date.parse("2026-11-29T05:00:00Z") ? "polar-penguin-fight" : "daily-putt",
+  // Polar Penguin Fight until midnight Eastern tonight (its launch day), then The Daily Swing from then on.
+  // To change it, set this to just one game id, like: featured: "daily-swing",
+  featured: Date.now() < Date.parse("2026-11-29T05:00:00Z") ? "polar-penguin-fight" : "daily-swing",
   // Show the competition banner on the home page (false hides it)
   competitionBanner: true,
   // Paste your links here. Any left empty are hidden.
@@ -35,8 +35,8 @@ window.SITE = {
 
 window.GAMES = [
   {
-    id: "daily-putt",
-    title: "The Daily Putt",
+    id: "daily-swing",
+    title: "The Daily Swing",
     status: "playable",
     genre: "Daily golf",
     engine: "Three.js",
@@ -46,9 +46,9 @@ window.GAMES = [
       "Your score is your time, plus 10 seconds for every ball in the water or out of bounds. The weather and wind change by the day. Play as often as you like: your best time of the day goes on the leaderboard.",
     ],
     controls: "Drag back and let go to swing. Hold and drag to drive the cart, or use WASD or the arrow keys.",
-    play: "https://financeflynn5-wq.github.io/daily-putt/",
+    play: "https://financeflynn5-wq.github.io/daily-swing/",
     embed: true,
-    image: "img/daily-putt.jpg",
+    image: "img/daily-swing.jpg",
     colors: ["#2fae4a", "#ffe14d"],
   },
   {
