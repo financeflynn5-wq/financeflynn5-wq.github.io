@@ -64,11 +64,16 @@
     .row input { flex: 1; min-width: 0; border-radius: 12px; border: 0; padding: 13px; font-size: 17px; text-align: center;
       -webkit-user-select: text; user-select: text; }
     .row .btn { width: auto; margin: 0; padding: 13px 18px; }
-    ol#board { list-style: none; padding: 0; margin: 14px 0 0; text-align: left; }
-    ol#board li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 10px;
+    ol.board { list-style: none; padding: 0; margin: 14px 0 0; text-align: left; }
+    ol.board li { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 10px;
       font-variant-numeric: tabular-nums; }
-    ol#board li:nth-child(odd) { background: rgba(255,255,255,.07); }
-    ol#board li.me { outline: 2px solid #ffe14d; }
+    ol.board li:nth-child(odd) { background: rgba(255,255,255,.07); }
+    ol.board li.me { outline: 2px solid #ffe14d; }
+    .days { display: flex; align-items: center; gap: 8px; }
+    .days .btn { width: 52px; margin: 0; padding: 11px 0; }
+    .days .sub { flex: 1; margin: 0; }
+    .days .btn:disabled { opacity: .3; cursor: default; }
+    #boardView { z-index: 5; background: #0d2414; }
     .note { font-size: 12px; opacity: .65; margin-top: 12px; }
   </style>
 </head>
@@ -100,6 +105,7 @@
       </div>
       <p class="sub" id="already" hidden></p>
       <button class="btn" id="start">Tee off</button>
+      <button class="btn alt" id="openBoard">🏆 Leaderboard</button>
       <button class="btn alt" id="random" hidden>Practice on a random hole</button>
     </div>
   </div>
@@ -113,8 +119,9 @@
         <input id="name" maxlength="12" placeholder="Name or initials" autocomplete="off" autocapitalize="characters">
         <button class="btn" id="save">Post</button>
       </div>
-      <ol id="board"></ol>
+      <ol id="board" class="board"></ol>
       <button class="btn alt" id="share">Share my time</button>
+      <button class="btn alt" id="openBoard2">Earlier days</button>
       <button class="btn alt" id="again">Play again</button>
       <button class="btn alt" id="random2">Practice on a random hole</button>
       <p class="note" id="next"></p>
@@ -122,6 +129,20 @@
     </div>
   </div>
 
-  <script type="module" src="game.js?v=11"></script>
+  <div class="overlay" id="boardView">
+    <div class="card">
+      <h2>🏆 Leaderboard</h2>
+      <div class="days">
+        <button class="btn alt" id="dayPrev" aria-label="Earlier day">◀</button>
+        <p class="sub" id="dayLine"></p>
+        <button class="btn alt" id="dayNext" aria-label="Later day">▶</button>
+      </div>
+      <ol id="viewList" class="board"></ol>
+      <p class="sub" id="viewEmpty" hidden></p>
+      <button class="btn" id="closeBoard">Back</button>
+    </div>
+  </div>
+
+  <script type="module" src="game.js?v=12"></script>
 </body>
 </html>
