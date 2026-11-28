@@ -16,7 +16,9 @@ window.SITE = {
   name: "Flynn's Games",
   tagline: "Games I build live on stream. Play them free in your browser.",
   // The big spotlight card at the top of the home page (a game id from the list below)
-  featured: "steelbind",
+  // Polar Penguin Fight until midnight Eastern tonight (its launch day), then The Daily Putt from then on.
+  // To change it, set this to just one game id, like: featured: "daily-putt",
+  featured: Date.now() < Date.parse("2026-11-29T05:00:00Z") ? "polar-penguin-fight" : "daily-putt",
   // Show the competition banner on the home page (false hides it)
   competitionBanner: true,
   // Paste your links here. Any left empty are hidden.
