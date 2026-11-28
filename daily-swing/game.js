@@ -343,6 +343,48 @@ const Leaderboard = {
   },
 };
 
+// ───────────────────────── Replays: recording ─────────────────────────
+// Every finished round on today's hole is saved as a small track of where the ball and cart were, so the
+// owner can watch all of a day's rounds side by side (REPLAYS.md). Players can add tracks but not read them.
+// A track is flat lists of whole numbers: b = ball [time, x, y, z], c = cart [time, x, y, heading],
+// m = [time, mode], h = swings [time, direction, power]. Times are 1/100 s from the first swing, positions 1/10 yd.
+const Replays = {
+  rec: null, pending: null,
+  start() { this.rec = { t0: Date.now(), b: [], c: [], m: [], h: [], mode: -1, next: 0, prev: 0 }; },
+  now() { return Math.round((Date.now() - this.rec.t0) / 10); },
+  swing(dx, dy, p) { if (this.rec) this.rec.h.push(this.now(), Math.round(Math.atan2(dy, dx) * 100), Math.round(p * 100)); },
+  tick() {
+    const r = this.rec;
+    if (!r || r.b.length + r.c.length > 24000) return; // a round left open for ages stops being tracked
+    const t = this.now(), m = G.mode === "flight" ? 1 : G.mode === "drive" ? 2 : G.mode === "done" ? 3 : 0;
+    if (m !== r.mode) { r.m.push(t, m); r.mode = m; }
+    else if (t < r.next) return;
+    r.next = t + (m === 1 ? 8 : 20);
+    const q = (v) => Math.round(v * 10);
+    this.key(r.b, t, r.prev, q(G.ball.x), q(G.ball.y), q(G.ball.z));
+    this.key(r.c, t, r.prev, q(G.cart.x), q(G.cart.y), Math.round(G.cart.a * 100));
+    r.prev = t;
+  },
+  key(arr, t, prev, a, b, c) { // written only when it moved; a still stretch is closed with one extra key
+    const n = arr.length;
+    if (n && arr[n - 3] === a && arr[n - 2] === b && arr[n - 1] === c) return;
+    if (n && arr[n - 4] < prev) arr.push(prev, arr[n - 3], arr[n - 2], arr[n - 1]);
+    arr.push(t, a, b, c);
+  },
+  finish(date, entry) {
+    const r = this.rec;
+    if (!r) return;
+    this.tick(); this.rec = null;
+    this.pending = { day: date, score: Math.round(entry.score * 10) / 10, strokes: entry.strokes, penalties: entry.pen, track: { v: 1, b: r.b, c: r.c, m: r.m, h: r.h } };
+    if (entry.name) this.send(entry.name);
+  },
+  send(name) {
+    const p = this.pending; this.pending = null;
+    if (!p || !Leaderboard.online) return;
+    Leaderboard.call("replays", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ ...p, name: name || "Player", device: deviceId }) }).catch(() => {});
+  },
+};
+
 // ───────────────────────── Scene ─────────────────────────
 // The game logic is flat (x, y on the ground). Drawing is 3D with z as height.
 // Two quality levels: "high" for computers, "low" for phones. Add ?q=high or ?q=low to the link to force one.
@@ -1282,7 +1324,8 @@ function simulate(dx, dy, p) {
 }
 
 function shoot(dx, dy, p) {
-  if (!G.start) G.start = Date.now(); // the clock starts on the first swing
+  if (!G.start) { G.start = Date.now(); if (!G.practice) Replays.start(); } // the clock starts on the first swing
+  Replays.swing(dx, dy, p);
   const b = G.ball;
   G.last = { x: b.x, y: b.y };
   G.strokes++; G.swing = 0; G.preview = null; b.hitTree = false;
@@ -1390,6 +1433,7 @@ function finish() {
   const name = store.get("dailyputt:name", "");
   lastEntry = { name, score, time: G.time, pen: G.penalties, strokes: G.strokes, official: isBest, at: Date.now() };
   if (isBest) store.set(officialKey(), lastEntry);
+  if (counts) Replays.finish(G.date, lastEntry);
   $("endTitle").textContent = !counts ? "In the hole! (practice)" : isBest && best ? "New best time!" : "In the hole!";
   $("endScore").textContent = fmt(score);
   $("endDetail").textContent = `${fmt(G.time)} on the clock` + (G.penalties ? `, plus ${G.penalties}s in penalties` : "") +
@@ -1441,6 +1485,7 @@ $("save").onclick = async () => {
   store.set("dailyputt:name", name);
   lastEntry.name = name;
   store.set(officialKey(), lastEntry);
+  Replays.send(name);
   const sent = await Leaderboard.submit(G.date, lastEntry);
   if (!sent) toast("Could not reach the leaderboard");
   $("nameRow").style.display = "none";
@@ -1457,6 +1502,7 @@ $("share").onclick = async () => {
 
 function begin(seed, practice) {
   G.practice = practice;
+  Replays.send(""); Replays.rec = null;
   loadHole(seed);
   $("title").classList.remove("on"); $("end").classList.remove("on");
   G.began = Date.now(); G.start = 0; // the clock waits for the first swing
@@ -1493,17 +1539,222 @@ setInterval(() => {
   $("next").textContent = `Next hole in ${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m (midnight Eastern).`;
 }, 1000);
 
+// ───────────────────────── Replay viewer ─────────────────────────
+// Opened with ?replay. It plays every recorded round of a day at once, each starting on its first swing.
+// Reading the rounds needs the owner's passcode, which is checked by the database and never stored in this code.
+const RP = { on: new URLSearchParams(location.search).has("replay"), runs: [], total: 0, t: 0, dur: 0, playing: false, speed: 1, follow: -1,
+  orbit: 0, zoom: 1, drag: null, day: null, code: "", clock: 0, base: 0, view: { x: 0, y: 0, back: 34, height: 22, ahead: 12, rot: 0 } };
+const RP_COLORS = ["#ff5b3a", "#ffe14d", "#56a8ec", "#c77dff", "#ff8fc7", "#7be0c3", "#ff9a2e", "#ffffff", "#9be564", "#5d6bff", "#e5352b", "#22d3ee"];
+const RP_MAX = 24, RP_TRAIL = 18;
+// Index of the last key at or before time t in a flat list with `n` numbers per key (-1 if t is before them all).
+function rpLast(arr, n, t) {
+  let lo = -1, hi = arr.length / n - 1;
+  while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (arr[mid * n] <= t) lo = mid; else hi = mid - 1; }
+  return lo;
+}
+// Where a ball or cart was at time t, between the two keys around it.
+function rpPos(arr, t, out, heading) {
+  if (!arr.length) { out.x = out.y = out.z = out.a = 0; return out; }
+  const i = Math.max(0, rpLast(arr, 4, t)) * 4, j = Math.min(i + 4, arr.length - 4), span = arr[j] - arr[i];
+  let k = span > 0 ? clamp01((t - arr[i]) / span) : 0;
+  // A jump faster than any shot is the ball being put back after a penalty: snap, don't glide.
+  if (!heading && span > 0 && Math.hypot(arr[j + 1] - arr[i + 1], arr[j + 2] - arr[i + 2]) / span > 25) k = k < 1 ? 0 : 1;
+  out.x = lerp(arr[i + 1], arr[j + 1], k) / 10; out.y = lerp(arr[i + 2], arr[j + 2], k) / 10;
+  if (heading) { const a = arr[i + 3] / 100, d = arr[j + 3] / 100 - a; out.a = a + Math.atan2(Math.sin(d), Math.cos(d)) * k; }
+  else out.z = lerp(arr[i + 3], arr[j + 3], k) / 10;
+  return out;
+}
+const rpOk = (k) => k && [k.b, k.c, k.m, k.h].every((a) => Array.isArray(a) && a.every(Number.isFinite)) && k.b.length >= 8 && k.b.length % 4 === 0 && k.c.length % 4 === 0 && k.m.length % 2 === 0 && k.h.length % 3 === 0;
+function rpAdd(row, i) {
+  const k = row.track, col = RP_COLORS[i % RP_COLORS.length];
+  const run = { name: String(row.name), score: +row.score, strokes: row.strokes, col, k, P: {}, C: {}, focus: { x: 0, y: 0, z: 0 }, done: false, label: "" };
+  const lastMode = k.m.length - 2;
+  run.dur = lastMode >= 0 && k.m[lastMode + 1] === 3 ? k.m[lastMode] : k.b[k.b.length - 4];
+  run.shots = [];
+  for (let s = 0; s < k.h.length; s += 3) { const at = rpPos(k.b, k.h[s], {}); run.shots.push({ t: k.h[s], a: k.h[s + 1] / 100, p: k.h[s + 2] / 100, x: at.x, y: at.y }); }
+  run.ball = new THREE.Mesh(SPHERE, new THREE.MeshStandardMaterial({ color: col, roughness: 0.35, emissive: col, emissiveIntensity: 0.45 }));
+  run.ball.scale.setScalar(0.75); run.ball.castShadow = true;
+  run.trail = new THREE.Line(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(RP_TRAIL * 3), 3)),
+    new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: 0.8 }));
+  run.trail.frustumCulled = false;
+  run.J = makePerson({ shirt: col, trim: "#ffffff", pants: "#f4ead2", hat: col, glove: true, club: true });
+  // Its own copy of the cart, with a ball in the player's colour on the roof.
+  const seat = cartShell.children.indexOf(driver.root);
+  run.cart = cartMesh.clone(true); run.cart.visible = true;
+  run.cartBody = run.cart.children[0];
+  const shell = run.cartBody.children[0];
+  run.driver = shell.children[seat]; run.driver.visible = false;
+  part(ball3(0.42), basic(col), shell, -0.3, 0, 5.15);
+  run.tag = document.createElement("div"); run.tag.className = "rpTag"; run.tag.style.borderColor = col;
+  $("rpTags").append(run.tag);
+  scene.add(run.ball, run.trail, run.J.root, run.cart);
+  return run;
+}
+function rpClear() {
+  for (const r of RP.runs) { scene.remove(r.ball, r.trail, r.J.root, r.cart); r.tag.remove(); }
+  RP.runs = []; RP.t = 0; RP.dur = 0; RP.playing = false; RP.follow = -1;
+}
+// Place everyone for the current moment of the replay.
+const rpQ = {};
+function rpUpdate(now) {
+  const dt = Math.min(0.25, RP.clock ? now - RP.clock : 0); RP.clock = now;
+  if (RP.playing) { RP.t = Math.min(RP.dur, RP.t + dt * RP.speed * 100); if (RP.t >= RP.dur) RP.playing = false; }
+  const T = RP.t, hAt = (x, y) => heightAt(H, x, y), clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+  for (const r of RP.runs) {
+    const k = r.k, done = (r.done = T >= r.dur), mi = rpLast(k.m, 2, T), m = done ? 3 : mi < 0 ? 0 : k.m[mi * 2 + 1];
+    const P = rpPos(k.b, Math.min(T, r.dur), r.P), C = rpPos(k.c, T, r.C, true);
+    r.ball.visible = !done; r.ball.position.set(P.x, P.y, P.z + 0.6);
+    // The streak behind a ball in the air.
+    const si = rpLast(k.h, 3, T), flying = m === 1 && si >= 0 && P.z - hAt(P.x, P.y) > 0.4;
+    r.trail.visible = flying;
+    if (flying) {
+      const tp = r.trail.geometry.attributes.position;
+      for (let i = 0; i < RP_TRAIL; i++) { const q = rpPos(k.b, Math.max(r.shots[si].t, T - i * 5), rpQ); tp.setXYZ(i, q.x, q.y, q.z + 0.6); }
+      tp.needsUpdate = true;
+    }
+    // The cart, leaning with the hill; someone is at the wheel only while it is being driven.
+    const cs = slopeAt(H, C.x, C.y);
+    r.cart.position.set(C.x, C.y, hAt(C.x, C.y));
+    r.cart.quaternion.setFromUnitVectors(UPZ, tmp.set(-cs.x, -cs.y, 1).normalize());
+    r.cartBody.rotation.z = C.a; r.driver.visible = m === 2;
+    // The golfer stands at the ball, winds up before each recorded swing, swings, and cheers at the end.
+    const J = r.J, shot = m === 0 ? r.shots[si + 1] || r.shots[si] : r.shots[Math.max(0, si)];
+    const at = m === 0 || !shot ? P : shot, rot = shot ? shot.a - Math.PI / 2 : RP.base;
+    const putting = terrainAt(H, at.x, at.y) === "green", fin = putting ? 0.7 : 2.75, wind = shot ? (putting ? -0.12 - shot.p * 0.6 : -0.5 - shot.p * 2.1) : 0;
+    const cheer = done && T - r.dur < 400;
+    let A = 0;
+    if (m === 1 && shot) A = lerp(wind, fin, 1 - Math.pow(1 - Math.min(1, ((T - shot.t) / 100) * (putting ? 2.4 : 3.4)), 2.4));
+    else if (m === 0 && shot && shot.t > T) { const until = (shot.t - T) / 100; A = until < 0.7 ? wind * (1 - until / 0.7) : Math.sin(now * 2.3) * 0.06; }
+    const gx = at.x - Math.cos(rot) * 2.1, gy = at.y - Math.sin(rot) * 2.1, through = Math.max(0, A);
+    J.root.visible = m !== 2; J.root.position.set(gx, gy, hAt(gx, gy)); J.root.rotation.z = rot;
+    J.wood.visible = !putting; J.putter.visible = putting;
+    J.body.position.z = 1.66 + (cheer ? Math.abs(Math.sin(now * 7)) * 0.9 : 0);
+    J.body.rotation.z = clampN(A * 0.14, -0.3, 0.45);
+    J.torso.rotation.set(0, cheer ? 0 : putting ? 0.42 : 0.3, clampN(A * 0.3, -0.75, 0.9));
+    J.rig.rotation.set(cheer ? Math.sin(now * 14) * 0.25 : A, cheer ? -2.7 : -0.2, 0);
+    J.head.rotation.set(0, through > 1.2 || cheer ? -0.25 : 0.1, through > 1.2 ? 1.0 : clampN(-A * 0.3, -0.5, 0.6));
+    J.legs.forEach((l, i) => { const back = i === 0 ? through * 0.22 : 0; l.hip.rotation.y = cheer ? 0 : -0.28 - back * 0.4; l.knee.rotation.y = cheer ? 0 : 0.46 + back; });
+    const f = r.focus;
+    if (m === 2) { f.x = C.x; f.y = C.y; f.z = hAt(C.x, C.y) + 7; }
+    else if (m === 3) { f.x = gx; f.y = gy; f.z = hAt(gx, gy) + 5.5; }
+    else { f.x = P.x; f.y = P.y; f.z = Math.max(P.z + 2, m === 0 ? hAt(gx, gy) + 5.5 : 0); }
+    const label = done ? `${r.name} ✓ ${fmt(r.score)}` : r.name;
+    if (label !== r.label) r.tag.textContent = r.label = label;
+  }
+  // Camera: one player close up, or everyone who is still playing, pulled back far enough to fit them.
+  const v = RP.view, one = RP.runs[RP.follow];
+  if (one) {
+    const f = one.focus;
+    if (dist(f.x, f.y, H.cup.x, H.cup.y) > 8) RP.near = Math.atan2(H.cup.y - f.y, H.cup.x - f.x) - Math.PI / 2;
+    Object.assign(v, { x: f.x, y: f.y, back: 28 * RP.zoom, height: 18 * RP.zoom, ahead: 5, rot: (RP.near ?? RP.base) + RP.orbit });
+  } else {
+    let live = RP.runs.filter((r) => !r.done);
+    if (!live.length) live = RP.runs;
+    let x = 0, y = 0, spread = 0;
+    for (const r of live) { x += r.focus.x / live.length; y += r.focus.y / live.length; }
+    for (const r of live) spread = Math.max(spread, dist(r.focus.x, r.focus.y, x, y));
+    Object.assign(v, { x, y, back: (34 + spread * 1.25) * RP.zoom, height: (22 + spread * 0.8) * RP.zoom, ahead: 4 + spread * 0.15, rot: RP.base + RP.orbit });
+  }
+  $("rpSeek").value = RP.dur ? Math.round((RP.t / RP.dur) * 1000) : 0;
+  $("rpTime").textContent = `${fmt(RP.t / 100)} / ${fmt(RP.dur / 100)}`;
+  $("rpPlay").textContent = RP.playing ? "⏸" : "▶";
+}
+// Name tags, pinned on the screen above each player.
+function rpTags() {
+  const placed = [];
+  for (const r of RP.runs) {
+    const f = r.focus, s = r.tag.style;
+    tmp.set(f.x, f.y, f.z).applyMatrix4(camera.matrixWorldInverse);
+    if (tmp.z > -0.5) { s.display = "none"; continue; }
+    tmp.set(f.x, f.y, f.z).project(camera);
+    const x = ((tmp.x + 1) / 2) * W; let y = ((1 - tmp.y) / 2) * Hpx;
+    for (let i = 0; i < placed.length; i++) if (Math.abs(placed[i][0] - x) < 70 && Math.abs(placed[i][1] - y) < 20) { y = placed[i][1] - 22; i = -1; } // stack tags that would overlap
+    placed.push([x, y]);
+    s.display = "block"; s.left = x + "px"; s.top = y + "px";
+    s.opacity = RP.follow < 0 || RP.runs[RP.follow] === r ? 1 : 0.55;
+  }
+}
+function rpList(note) {
+  const el = $("rpList"); el.innerHTML = "";
+  const chip = (text, col, i) => {
+    const b = document.createElement("button"); b.className = "rpChip" + (RP.follow === i ? " on" : "");
+    if (col) { const d = document.createElement("i"); d.style.background = col; b.append(d); }
+    b.append(text); b.onclick = () => { RP.follow = i; RP.orbit = 0; rpList(note); }; el.append(b);
+  };
+  if (RP.runs.length) chip("Everyone", null, -1);
+  RP.runs.forEach((r, i) => chip(`${r.name} ${fmt(r.score)}`, r.col, i));
+  if (note) { const p = document.createElement("span"); p.className = "rpNote"; p.textContent = note; el.append(p); }
+}
+function rpGate(msg) { $("rpMsg").textContent = msg; $("rpGate").classList.add("on"); $("rpCode").focus(); }
+async function rpLoad(date) {
+  const today = nyDate();
+  RP.day = date < LAUNCH ? LAUNCH : date > today ? today : date;
+  rpClear();
+  loadHole(RP.day); G.mode = "replay"; G.began = Date.now(); H.mower = null; // the mower's place was not recorded, so it stays in the shed
+  RP.base = Math.atan2(H.cup.y, H.cup.x) - Math.PI / 2; RP.orbit = 0; RP.near = null;
+  Object.assign(RP.view, { x: 0, y: 0, rot: RP.base }); cam.snap = true;
+  const head = `Hole #${holeNumber(RP.day)} · ${RP.day === today ? "Today" : RP.day}`;
+  $("rpDay").textContent = head; $("rpPrev").disabled = RP.day <= LAUNCH; $("rpNext").disabled = RP.day >= today;
+  rpList("Loading...");
+  if (!RP.code) return rpGate("Enter your replay passcode.");
+  const asked = RP.day;
+  let rows = null, problem = "Could not reach the database.";
+  try {
+    const r = await Leaderboard.call("rpc/get_replays", { method: "POST", body: JSON.stringify({ d: asked, code: RP.code }) });
+    if (asked !== RP.day) return; // another day was picked while this one loaded
+    if (r.ok) rows = await r.json();
+    else if (r.status === 404) problem = "Replays are not set up in the database yet (see REPLAYS.md).";
+    else if (/passcode/.test(await r.text())) { RP.code = ""; store.set("dailyswing:replaycode", ""); rpList(""); return rpGate("That passcode did not work. Try again."); }
+  } catch { /* offline */ }
+  if (asked !== RP.day) return;
+  if (!rows) return rpList(problem);
+  rows = rows.filter((row) => rpOk(row.track));
+  RP.total = rows.length;
+  RP.runs = rows.slice(0, RP_MAX).map(rpAdd);
+  RP.dur = Math.max(0, ...RP.runs.map((r) => r.dur));
+  $("rpDay").textContent = `${head} · ${RP.total} round${RP.total === 1 ? "" : "s"}`;
+  rpList(!RP.total ? "No rounds were recorded this day." : RP.total > RP_MAX ? `Showing the fastest ${RP_MAX} of ${RP.total}.` : "");
+  RP.playing = RP.runs.length > 0;
+}
+function rpInit() {
+  document.body.classList.add("replay");
+  $("title").classList.remove("on"); $("rp").hidden = false;
+  const q = new URLSearchParams(location.search), given = q.get("replay") || "";
+  if (given.length >= 6) { // a link that carries the passcode: remember it on this device and take it out of the address bar
+    store.set("dailyswing:replaycode", given);
+    q.set("replay", ""); history.replaceState(null, "", location.pathname + "?" + q.toString().replace(/=(&|$)/g, "$1"));
+  }
+  RP.code = store.get("dailyswing:replaycode", "");
+  $("rpPrev").onclick = () => rpLoad(shiftDay(RP.day, -1));
+  $("rpNext").onclick = () => rpLoad(shiftDay(RP.day, 1));
+  const toggle = () => { if (!RP.playing && RP.t >= RP.dur) RP.t = 0; RP.playing = !RP.playing && RP.dur > 0; };
+  $("rpPlay").onclick = toggle;
+  $("rpSpeed").onclick = () => { RP.speed = RP.speed >= 4 ? 0.5 : RP.speed * 2; $("rpSpeed").textContent = RP.speed + "×"; };
+  $("rpSeek").oninput = () => { RP.t = ($("rpSeek").value / 1000) * RP.dur; };
+  $("rpOpen").onclick = () => {
+    const code = $("rpCode").value.trim();
+    if (!code) return $("rpCode").focus();
+    RP.code = code; store.set("dailyswing:replaycode", code); $("rpGate").classList.remove("on"); rpLoad(RP.day);
+  };
+  $("rpCode").addEventListener("keydown", (e) => { if (e.key === "Enter") $("rpOpen").click(); });
+  window.addEventListener("keydown", (e) => { if (e.key === " " && e.target === document.body) { e.preventDefault(); toggle(); } });
+  canvas.addEventListener("wheel", (e) => { e.preventDefault(); RP.zoom = Math.max(0.35, Math.min(3, RP.zoom * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+  rpLoad(G.date);
+}
+
 // ───────────────────────── Input ─────────────────────────
 const maxPull = () => Math.min(W, Hpx) * 0.4;
 canvas.addEventListener("pointerdown", (e) => {
   canvas.setPointerCapture(e.pointerId);
-  if (G.mode === "aim") G.aim = { sx: e.clientX, sy: e.clientY, dx: 0, dy: 1, p: 0 };
+  if (G.mode === "replay") RP.drag = e.clientX;
+  else if (G.mode === "aim") G.aim = { sx: e.clientX, sy: e.clientY, dx: 0, dy: 1, p: 0 };
   else if (G.mode === "drive") {
     G.stick = { sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY };
     const s = $("stick"); s.style.display = "block"; s.style.left = e.clientX + "px"; s.style.top = e.clientY + "px";
   }
 });
 canvas.addEventListener("pointermove", (e) => {
+  if (RP.drag != null) { RP.orbit -= (e.clientX - RP.drag) * 0.006; RP.drag = e.clientX; }
   if (G.mode === "aim" && G.aim) {
     // Pull back like a slingshot: the shot goes opposite the drag.
     const px = G.aim.sx - e.clientX, py = -(G.aim.sy - e.clientY), len = Math.hypot(px, py);
@@ -1519,6 +1770,7 @@ canvas.addEventListener("pointermove", (e) => {
   }
 });
 function release() {
+  RP.drag = null;
   if (G.mode === "aim" && G.aim) {
     const a = G.aim; G.aim = null;
     if (a.p >= 0.06) shoot(a.dx, a.dy, a.p); else if (a.p > 0) toast("Pull back further");
@@ -1551,6 +1803,8 @@ function updateCamera(dt) {
   } else if (G.mode === "done") {
     fx = H.cup.x; fy = H.cup.y; cam.back = 15; cam.height = 8; cam.ahead = 0; turn = 1;
     cam.rotTarget = cam.rot + 0.4; // slow orbit around the pin
+  } else if (G.mode === "replay") {
+    const v = RP.view; fx = v.x; fy = v.y; cam.back = v.back; cam.height = v.height; cam.ahead = v.ahead; cam.rotTarget = v.rot; turn = 2.5;
   }
   if (cam.rotTarget != null && !G.aim) { // hold still while the player is aiming
     const d = Math.atan2(Math.sin(cam.rotTarget - cam.rot), Math.cos(cam.rotTarget - cam.rot));
@@ -1618,6 +1872,8 @@ function draw(dt) {
   cartMesh.quaternion.setFromUnitVectors(UPZ, tmp.set(-cs.x, -cs.y, 1).normalize()); // lean with the hill
   cartBody.rotation.z = c.a;
   animate(dt, now);
+  cartMesh.visible = G.mode !== "replay";
+  if (G.mode === "replay") { ballMesh.visible = ballShadow.visible = golferMesh.visible = false; rpTags(); }
 
   // Hide trees standing between the camera and what it follows.
   for (const o of H.obstacles) {
@@ -1681,13 +1937,16 @@ function frame(now) {
   stepMower();
   if (G.mode === "flight") stepBall(dt);
   else if (G.mode === "drive") stepCart(dt);
+  else if (G.mode === "replay") rpUpdate(now / 1000);
+  Replays.tick();
   updateCamera(dt);
   draw(dt);
   requestAnimationFrame(frame);
 }
 
 showTitle();
+if (RP.on) rpInit();
 requestAnimationFrame(frame);
 
 // For testing and tuning from the browser console.
-window.__dp = { finish, G, TUNE, cam, QUALITY, onBridge, simulate, generateHole, terrainAt, heightAt, hole: () => H, shoot };
+window.__dp = { finish, G, TUNE, cam, QUALITY, onBridge, simulate, generateHole, terrainAt, heightAt, hole: () => H, shoot, Replays, RP };

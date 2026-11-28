@@ -75,6 +75,28 @@
     .days .btn:disabled { opacity: .3; cursor: default; }
     #boardView { z-index: 5; background: #0d2414; }
     .note { font-size: 12px; opacity: .65; margin-top: 12px; }
+
+    /* Replay viewer (?replay) */
+    body.replay #hud, body.replay #hint { display: none; }
+    #rp { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      background: rgba(8, 24, 12, .82); display: flex; flex-direction: column; gap: 8px; }
+    .rpRow { display: flex; align-items: center; gap: 8px; justify-content: center; }
+    .rpB { border: 0; border-radius: 10px; min-width: 44px; padding: 9px 10px; font-weight: 800; color: #fff;
+      background: rgba(255,255,255,.16); cursor: pointer; }
+    .rpB:disabled { opacity: .3; cursor: default; }
+    #rpDay { font-weight: 700; min-width: 220px; text-align: center; }
+    #rpSeek { flex: 1; max-width: 640px; accent-color: #ffe14d; }
+    #rpTime { font-variant-numeric: tabular-nums; font-size: 14px; min-width: 112px; text-align: right; }
+    #rpList { display: flex; gap: 6px; overflow-x: auto; justify-content: safe center; padding-bottom: 2px; }
+    .rpChip { flex: none; border: 2px solid transparent; border-radius: 999px; padding: 5px 11px; color: #fff; font-size: 13px;
+      font-weight: 600; background: rgba(255,255,255,.12); cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .rpChip.on { border-color: #ffe14d; }
+    .rpChip i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+    .rpNote { font-size: 13px; opacity: .8; align-self: center; white-space: nowrap; }
+    #rpTags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+    .rpTag { position: absolute; transform: translate(-50%, -100%); background: rgba(8, 24, 12, .78); border-bottom: 3px solid;
+      border-radius: 7px; padding: 2px 7px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+    #rpGate { z-index: 6; background: #0d2414; }
   </style>
 </head>
 <body>
@@ -143,6 +165,32 @@
     </div>
   </div>
 
-  <script type="module" src="game.js?v=14"></script>
+  <div id="rpTags"></div>
+  <div id="rp" hidden>
+    <div class="rpRow">
+      <button class="rpB" id="rpPrev" aria-label="Earlier day">◀</button>
+      <div id="rpDay"></div>
+      <button class="rpB" id="rpNext" aria-label="Later day">▶</button>
+    </div>
+    <div id="rpList"></div>
+    <div class="rpRow">
+      <button class="rpB" id="rpPlay" aria-label="Play or pause">▶</button>
+      <button class="rpB" id="rpSpeed" aria-label="Speed">1×</button>
+      <input type="range" id="rpSeek" min="0" max="1000" value="0" aria-label="Scrub">
+      <span id="rpTime"></span>
+    </div>
+  </div>
+  <div class="overlay" id="rpGate">
+    <div class="card">
+      <h2>🎬 Replays</h2>
+      <p class="sub" id="rpMsg"></p>
+      <div class="row">
+        <input id="rpCode" type="password" placeholder="Passcode" autocomplete="off">
+        <button class="btn" id="rpOpen">Open</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="game.js?v=15"></script>
 </body>
 </html>
