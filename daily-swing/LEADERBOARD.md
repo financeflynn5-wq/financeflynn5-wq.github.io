@@ -47,7 +47,7 @@ In Supabase open **Project Settings**, then **API** (or the **Connect** button).
 
 Both are meant to be public, so they are safe to put in the game. Never use the `service_role` or secret key.
 
-Paste them into `BOARD` near the top of `daily-putt/game.js`:
+Paste them into `BOARD` near the top of `daily-swing/game.js`:
 
 ```js
 const BOARD = { url: "https://abcdefgh.supabase.co", key: "your-anon-public-key" };
