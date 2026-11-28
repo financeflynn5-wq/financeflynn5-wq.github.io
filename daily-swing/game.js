@@ -1181,7 +1181,7 @@ function setHint(s) { $("hint").textContent = s; }
 function enterAim() {
   G.mode = "aim"; G.aim = null; G.stick = null; G.preview = null;
   G.golfer = { x: G.ball.x, y: G.ball.y };
-  setHint(onGreen() ? "Putt: drag back and let go. Watch the slope." : "Drag back and let go to swing");
+  setHint(onGreen() ? "Putt: drag back and let go. Watch the slope." : G.start ? "Drag back and let go to swing" : "Drag back and let go to swing. The clock starts when you do.");
 }
 function enterDrive() {
   G.mode = "drive"; G.stick = null;
@@ -1282,6 +1282,7 @@ function simulate(dx, dy, p) {
 }
 
 function shoot(dx, dy, p) {
+  if (!G.start) G.start = Date.now(); // the clock starts on the first swing
   const b = G.ball;
   G.last = { x: b.x, y: b.y };
   G.strokes++; G.swing = 0; G.preview = null; b.hitTree = false;
@@ -1303,7 +1304,7 @@ function ballStopped() {
 }
 // The wind gusts: its strength and direction drift while you play.
 function windNow() {
-  const t = G.mode === "title" ? 0 : (Date.now() - G.start) / 1000, w = H.wind;
+  const t = G.mode === "title" ? 0 : (Date.now() - G.began) / 1000, w = H.wind;
   return { angle: w.angle + 0.3 * Math.sin(t * 0.21 + w.mph), mph: Math.max(0, w.mph * (1 + 0.45 * Math.sin(t * 0.47 + w.angle))) };
 }
 function stepMower() {
@@ -1380,7 +1381,7 @@ let lastEntry = null;
 
 function finish() {
   G.mode = "done";
-  G.time = (Date.now() - G.start) / 1000;
+  G.time = G.start ? (Date.now() - G.start) / 1000 : 0;
   Object.assign(G.ball, { x: H.cup.x, y: H.cup.y, vx: 0, vy: 0, air: false });
   setHint("");
   const score = G.time + G.penalties;
@@ -1458,7 +1459,7 @@ function begin(seed, practice) {
   G.practice = practice;
   loadHole(seed);
   $("title").classList.remove("on"); $("end").classList.remove("on");
-  G.start = Date.now();
+  G.began = Date.now(); G.start = 0; // the clock waits for the first swing
   enterAim();
 }
 if (Leaderboard.online) $("boardNote").hidden = true;
@@ -1647,7 +1648,7 @@ function draw(dt) {
 
   // HUD
   const running = G.mode === "aim" || G.mode === "flight" || G.mode === "drive";
-  if (running) $("time").textContent = fmt((Date.now() - G.start) / 1000);
+  if (running) $("time").textContent = fmt(G.start ? (Date.now() - G.start) / 1000 : 0);
   $("pen").textContent = G.penalties ? `+${G.penalties}` : "";
   $("strokes").textContent = G.strokes;
   $("pin").textContent = Math.round(dist(b.x, b.y, H.cup.x, H.cup.y));
