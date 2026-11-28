@@ -1,4 +1,4 @@
-// The Daily Putt: prototype.
+// The Daily Swing (first released as The Daily Putt).
 // One hole per day, generated from the New York date, so every player gets
 // the same hole and nothing has to run on a server to "drop" it at midnight.
 import * as THREE from "./vendor/three.module.min.js";
@@ -90,7 +90,7 @@ const WEATHER = {
   mist:   { name: "Morning mist", chance: 0.12, wind: [0, 5], wet: 1.12, tint: [1, 1, 1], sat: 0.7, haze: 1, fog: ["#e3e9ee", 1.15, 20, 400], sun: ["#fff1d8", 1.9], sky: 1.8, rain: 0 },
 };
 function generateHole(seed) {
-  const r = mulberry32(hashStr("daily-putt:" + seed));
+  const r = mulberry32(hashStr("daily-putt:" + seed)); // the old name stays in the seed so every day's hole stays the same
   const rand = (a, b) => a + (b - a) * r();
   const sign = () => (r() < 0.5 ? -1 : 1);
 
@@ -301,7 +301,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
 // The shared leaderboard lives in a small Supabase database. Paste its two values here
-// (daily-putt/LEADERBOARD.md has the steps). While they are empty, times stay on this device.
+// (daily-swing/LEADERBOARD.md has the steps). While they are empty, times stay on this device.
 const BOARD = { url: "https://glqdmfzjslzjmiabnrnj.supabase.co", key: "sb_publishable_HUWiNDZZxqFch-oI3Xp1ow_cH11MS8W" }; // both are public values
 const deviceId = (() => {
   let id = store.get("dailyputt:device", null);
@@ -1447,7 +1447,7 @@ $("save").onclick = async () => {
 };
 $("share").onclick = async () => {
   const e = store.get(officialKey(), lastEntry);
-  const text = `⛳ The Daily Putt #${holeNumber(G.date)}: ${fmt(e.score)} in ${e.strokes} strokes`;
+  const text = `⛳ The Daily Swing #${holeNumber(G.date)}: ${fmt(e.score)} in ${e.strokes} strokes`;
   try {
     if (navigator.share) await navigator.share({ text, url: location.href });
     else { await navigator.clipboard.writeText(`${text} ${location.href}`); toast("Copied!"); }

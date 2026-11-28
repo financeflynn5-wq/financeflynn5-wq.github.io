@@ -197,7 +197,8 @@
   }
 
   function gamePage() {
-    const id = new URLSearchParams(location.search).get("id");
+    let id = new URLSearchParams(location.search).get("id");
+    if (id === "daily-putt") id = "daily-swing"; // the game's old name: keep old links working
     const g = GAMES.find((x) => x.id === id);
     const main = document.getElementById("game");
     if (!g) {
