@@ -1402,15 +1402,38 @@ function finish() {
 }
 async function showBoard(meAt) {
   const list = G.practice ? [] : await Leaderboard.top(G.date);
-  $("board").innerHTML = "";
+  fillBoard($("board"), list, meAt);
+}
+function fillBoard(el, list, meAt) {
+  el.innerHTML = "";
   list.forEach((e, i) => {
     const li = document.createElement("li");
     if (e.at && e.at === meAt) li.className = "me";
     const a = document.createElement("span"), b = document.createElement("span");
     a.textContent = `${i + 1}. ${e.name}`; b.textContent = `${fmt(e.score)}  (${e.strokes})`;
-    li.append(a, b); $("board").append(li);
+    li.append(a, b); el.append(li);
   });
 }
+// The leaderboard screen: today's board, with arrows back through earlier days.
+let viewDay = null;
+const shiftDay = (date, n) => { const [y, m, d] = date.split("-").map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
+async function viewBoard(date) {
+  const today = nyDate();
+  viewDay = date < LAUNCH ? LAUNCH : date > today ? today : date;
+  $("dayLine").textContent = `Hole #${holeNumber(viewDay)} · ${viewDay === today ? "Today" : viewDay}`;
+  $("dayPrev").disabled = viewDay <= LAUNCH; $("dayNext").disabled = viewDay >= today;
+  $("viewList").innerHTML = ""; $("viewEmpty").hidden = false; $("viewEmpty").textContent = "Loading...";
+  $("boardView").classList.add("on");
+  const asked = viewDay, list = await Leaderboard.top(asked);
+  if (asked !== viewDay) return; // another day was picked while this one loaded
+  fillBoard($("viewList"), list, (store.get("dailyputt:official:" + asked, null) || {}).at);
+  $("viewEmpty").hidden = list.length > 0;
+  $("viewEmpty").textContent = asked === today ? "No times yet today. Be the first!" : "No times were posted that day.";
+}
+$("openBoard").onclick = $("openBoard2").onclick = () => viewBoard(nyDate());
+$("dayPrev").onclick = () => viewBoard(shiftDay(viewDay, -1));
+$("dayNext").onclick = () => viewBoard(shiftDay(viewDay, 1));
+$("closeBoard").onclick = () => $("boardView").classList.remove("on");
 $("save").onclick = async () => {
   const name = $("name").value.trim().slice(0, 12);
   if (!name || !lastEntry) return $("name").focus();
