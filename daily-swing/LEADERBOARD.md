@@ -53,8 +53,12 @@ Paste them into `BOARD` near the top of `daily-swing/game.js`:
 const BOARD = { url: "https://abcdefgh.supabase.co", key: "your-anon-public-key" };
 ```
 
+## 4. Lock it down
+
+Run the SQL in `SECURITY.md` as well. After that the database times every round itself and the game can no longer write to `scores` directly.
+
 ## Good to know
 
-- There is no login, so a determined person could post a fake time. To remove one, open **Table Editor**, pick `scores` and delete the row.
+- There is no login. `SECURITY.md` explains what stops fake times and what does not. To remove a time, open **Table Editor**, pick `scores` and delete the row.
 - Players can try as often as they like. Each device's best time of the day is the one shown.
 - If your table was created with the older one-attempt rule, run `alter table public.scores drop constraint if exists scores_day_device_key;` once.
