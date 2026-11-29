@@ -308,6 +308,30 @@ const deviceId = (() => {
   if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)); store.set("dailyputt:device", id); }
   return id;
 })();
+// Rounds are timed by the database as well as by the game, so a made-up time cannot be posted (see SECURITY.md).
+// start() is called on the first swing and finish() when the ball drops; the board then takes the time from that round.
+// Until the database has been given those functions, `legacy` is true and times are posted the old way.
+const Round = {
+  id: null, done: null, legacy: false,
+  async rpc(fn, body) {
+    const r = await Leaderboard.call("rpc/" + fn, { method: "POST", body: JSON.stringify(body) });
+    if (r.status === 404) { this.legacy = true; return null; }
+    return r.ok ? r.json() : null;
+  },
+  start() {
+    this.done = null;
+    this.id = Leaderboard.online ? this.rpc("start_round", { device: deviceId }).catch(() => null) : null;
+  },
+  finish(entry) {
+    const id = this.id; this.id = null;
+    this.done = (async () => {
+      const round = await id;
+      if (!round) return null;
+      const ok = await this.rpc("finish_round", { round, score: Math.round(entry.score * 10) / 10, strokes: entry.strokes, penalties: entry.pen }).catch(() => null);
+      return ok ? round : null;
+    })();
+  },
+};
 const Leaderboard = {
   online: !!(BOARD.url && BOARD.key),
   call(path, options = {}) {
@@ -322,6 +346,9 @@ const Leaderboard = {
     store.set("dailyputt:lb:" + date, list);
     if (!this.online) return true;
     try {
+      const round = await Round.done;
+      if (round) return !!(await Round.rpc("post_score", { round, name: entry.name }));
+      if (!Round.legacy) return false; // the database is timing rounds and did not accept this one
       const r = await this.call("scores", { method: "POST", headers: { Prefer: "return=minimal" },
         body: JSON.stringify({ day: date, name: entry.name, score: Math.round(entry.score * 10) / 10, strokes: entry.strokes, penalties: entry.pen, device: deviceId }) });
       return r.ok;
@@ -1324,7 +1351,7 @@ function simulate(dx, dy, p) {
 }
 
 function shoot(dx, dy, p) {
-  if (!G.start) { G.start = Date.now(); if (!G.practice) Replays.start(); } // the clock starts on the first swing
+  if (!G.start) { G.start = Date.now(); if (!G.practice) { Replays.start(); Round.start(); } } // the clock starts on the first swing
   Replays.swing(dx, dy, p);
   const b = G.ball;
   G.last = { x: b.x, y: b.y };
@@ -1433,7 +1460,7 @@ function finish() {
   const name = store.get("dailyputt:name", "");
   lastEntry = { name, score, time: G.time, pen: G.penalties, strokes: G.strokes, official: isBest, at: Date.now() };
   if (isBest) store.set(officialKey(), lastEntry);
-  if (counts) Replays.finish(G.date, lastEntry);
+  if (counts) { Replays.finish(G.date, lastEntry); Round.finish(lastEntry); }
   $("endTitle").textContent = !counts ? "In the hole! (practice)" : isBest && best ? "New best time!" : "In the hole!";
   $("endScore").textContent = fmt(score);
   $("endDetail").textContent = `${fmt(G.time)} on the clock` + (G.penalties ? `, plus ${G.penalties}s in penalties` : "") +
@@ -1948,5 +1975,6 @@ showTitle();
 if (RP.on) rpInit();
 requestAnimationFrame(frame);
 
-// For testing and tuning from the browser console.
-window.__dp = { finish, G, TUNE, cam, QUALITY, onBridge, simulate, generateHole, terrainAt, heightAt, hole: () => H, shoot, Replays, RP };
+// For testing and tuning from the browser console, on a developer's own machine only. The live site must not
+// offer this: it would let anyone end a round or change the rules from the console.
+if (["localhost", "127.0.0.1"].includes(location.hostname)) window.__dp = { finish, G, TUNE, cam, QUALITY, onBridge, simulate, generateHole, terrainAt, heightAt, hole: () => H, shoot, Replays, RP };

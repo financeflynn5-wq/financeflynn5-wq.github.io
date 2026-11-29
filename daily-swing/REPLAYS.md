@@ -11,10 +11,10 @@ The replay page plays all of a day's rounds at the same time, each starting on i
 ## Setup
 
 In Supabase open **SQL Editor**, start a **new query**, paste all of this, put your own long passcode in place of
-`PUT-YOUR-PASSCODE-HERE`, and press **Run**:
+`PUT-YOUR-PASSCODE-HERE`, and press **Run** (it is safe to run more than once):
 
 ```sql
-create table public.replays (
+create table if not exists public.replays (
   id bigint generated always as identity primary key,
   day date not null,
   name text not null check (char_length(name) between 1 and 12),
@@ -25,24 +25,26 @@ create table public.replays (
   track jsonb not null check (length(track::text) < 300000),
   created_at timestamptz not null default now()
 );
-create index replays_day_score on public.replays (day, score);
+create index if not exists replays_day_score on public.replays (day, score);
 
 alter table public.replays enable row level security;
 
 -- Players can add a recording for today's hole. There is no policy for reading, so they cannot read any.
 revoke all on public.replays from anon, authenticated;
 grant insert on public.replays to anon;
+drop policy if exists "Anyone can add a replay for today" on public.replays;
 create policy "Anyone can add a replay for today" on public.replays
   for insert with check (day = (now() at time zone 'America/New_York')::date);
 
 -- The passcode lives in a table nobody can read from outside.
-create table public.replay_passcode (code text not null);
+create table if not exists public.replay_passcode (code text not null);
 alter table public.replay_passcode enable row level security;
 revoke all on public.replay_passcode from anon, authenticated;
+delete from public.replay_passcode;
 insert into public.replay_passcode values ('PUT-YOUR-PASSCODE-HERE');
 
 -- The replay page asks for a day's recordings through this, and gets them only with the right passcode.
-create function public.get_replays(d date, code text)
+create or replace function public.get_replays(d date, code text)
 returns table (name text, score numeric, strokes int, penalties int, track jsonb, created_at timestamptz)
 language plpgsql security definer set search_path = public as $$
 begin
