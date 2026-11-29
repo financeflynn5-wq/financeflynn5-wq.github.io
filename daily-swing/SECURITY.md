@@ -59,7 +59,7 @@ begin
   if not found then raise exception 'unknown round'; end if;
   elapsed := extract(epoch from now() - r.started_at);
   if strokes < 2 or strokes > 60 or penalties < 0 or penalties > 600 or penalties % 10 <> 0 then raise exception 'not a real round'; end if;
-  if score - penalties < elapsed - 3 or score < 15 or score > 3600 then raise exception 'time does not match'; end if;
+  if abs((score - penalties) - elapsed) > 3 or score < 15 or score > 3600 then raise exception 'time does not match'; end if;
   update public.rounds set finished_at = now(), score = finish_round.score, strokes = finish_round.strokes, penalties = finish_round.penalties
     where id = r.id;
   return true;
