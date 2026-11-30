@@ -1570,7 +1570,7 @@ setInterval(() => {
 // Opened with ?replay. It plays every recorded round of a day at once, each starting on its first swing.
 // Reading the rounds needs the owner's passcode, which is checked by the database and never stored in this code.
 const RP = { on: new URLSearchParams(location.search).has("replay"), runs: [], total: 0, t: 0, dur: 0, playing: false, speed: 1, follow: -1,
-  orbit: 0, zoom: 1, drag: null, day: null, code: "", clock: 0, base: 0, view: { x: 0, y: 0, back: 34, height: 22, ahead: 12, rot: 0 } };
+  orbit: 0, zoom: 1, drag: null, day: null, code: "", note: "", clock: 0, base: 0, view: { x: 0, y: 0, back: 34, height: 22, ahead: 12, rot: 0 } };
 const RP_COLORS = ["#ff5b3a", "#ffe14d", "#56a8ec", "#c77dff", "#ff8fc7", "#7be0c3", "#ff9a2e", "#ffffff", "#9be564", "#5d6bff", "#e5352b", "#22d3ee"];
 const RP_MAX = 24, RP_TRAIL = 18;
 // Index of the last key at or before time t in a flat list with `n` numbers per key (-1 if t is before them all).
@@ -1628,6 +1628,8 @@ function rpUpdate(now) {
   if (RP.playing) { RP.t = Math.min(RP.dur, RP.t + dt * RP.speed * 100); if (RP.t >= RP.dur) RP.playing = false; }
   const T = RP.t, hAt = (x, y) => heightAt(H, x, y), clampN = (v, a, b) => Math.max(a, Math.min(b, v));
   for (const r of RP.runs) {
+    if (r.hidden) { r.ball.visible = r.trail.visible = r.J.root.visible = r.cart.visible = false; continue; }
+    r.cart.visible = true;
     const k = r.k, done = (r.done = T >= r.dur), mi = rpLast(k.m, 2, T), m = done ? 3 : mi < 0 ? 0 : k.m[mi * 2 + 1];
     const P = rpPos(k.b, Math.min(T, r.dur), r.P), C = rpPos(k.c, T, r.C, true);
     r.ball.visible = !done; r.ball.position.set(P.x, P.y, P.z + 0.6);
@@ -1675,9 +1677,11 @@ function rpUpdate(now) {
     if (dist(f.x, f.y, H.cup.x, H.cup.y) > 8) RP.near = Math.atan2(H.cup.y - f.y, H.cup.x - f.x) - Math.PI / 2;
     Object.assign(v, { x: f.x, y: f.y, back: 28 * RP.zoom, height: 18 * RP.zoom, ahead: 5, rot: (RP.near ?? RP.base) + RP.orbit });
   } else {
-    let live = RP.runs.filter((r) => !r.done);
-    if (!live.length) live = RP.runs;
+    const shown = RP.runs.filter((r) => !r.hidden);
+    let live = shown.filter((r) => !r.done);
+    if (!live.length) live = shown;
     let x = 0, y = 0, spread = 0;
+    if (!live.length) { x = v.x; y = v.y; }
     for (const r of live) { x += r.focus.x / live.length; y += r.focus.y / live.length; }
     for (const r of live) spread = Math.max(spread, dist(r.focus.x, r.focus.y, x, y));
     Object.assign(v, { x, y, back: (34 + spread * 1.25) * RP.zoom, height: (22 + spread * 0.8) * RP.zoom, ahead: 4 + spread * 0.15, rot: RP.base + RP.orbit });
@@ -1692,7 +1696,7 @@ function rpTags() {
   for (const r of RP.runs) {
     const f = r.focus, s = r.tag.style;
     tmp.set(f.x, f.y, f.z).applyMatrix4(camera.matrixWorldInverse);
-    if (tmp.z > -0.5) { s.display = "none"; continue; }
+    if (r.hidden || tmp.z > -0.5) { s.display = "none"; continue; }
     tmp.set(f.x, f.y, f.z).project(camera);
     const x = ((tmp.x + 1) / 2) * W; let y = ((1 - tmp.y) / 2) * Hpx;
     for (let i = 0; i < placed.length; i++) if (Math.abs(placed[i][0] - x) < 70 && Math.abs(placed[i][1] - y) < 20) { y = placed[i][1] - 22; i = -1; } // stack tags that would overlap
@@ -1708,9 +1712,42 @@ function rpList(note) {
     if (col) { const d = document.createElement("i"); d.style.background = col; b.append(d); }
     b.append(text); b.onclick = () => { RP.follow = i; RP.orbit = 0; rpList(note); }; el.append(b);
   };
-  if (RP.runs.length) chip("Everyone", null, -1);
-  RP.runs.forEach((r, i) => chip(`${r.name} ${fmt(r.score)}`, r.col, i));
+  const shown = RP.runs.filter((r) => !r.hidden).length;
+  if (shown) chip(shown === RP.runs.length ? "Everyone" : `All ${shown} shown`, null, -1);
+  RP.runs.forEach((r, i) => { if (!r.hidden) chip(`${r.name} ${fmt(r.score)}`, r.col, i); });
+  $("rpPickOpen").hidden = !RP.runs.length;
+  $("rpPickOpen").textContent = shown === RP.runs.length ? "👥 Players" : `👥 ${shown} of ${RP.runs.length}`;
   if (note) { const p = document.createElement("span"); p.className = "rpNote"; p.textContent = note; el.append(p); }
+}
+// The Players panel: choose who is on screen. A player's box shows or hides all their tries; each try can also be picked alone.
+function rpApply() {
+  const shown = RP.runs.filter((r) => !r.hidden);
+  RP.dur = Math.max(0, ...shown.map((r) => r.dur)); RP.t = Math.min(RP.t, RP.dur);
+  if (RP.follow >= 0 && (!RP.runs[RP.follow] || RP.runs[RP.follow].hidden)) RP.follow = -1;
+  rpList(RP.note); rpPick();
+}
+function rpPick() {
+  const el = $("rpPickList"); el.innerHTML = "";
+  const players = new Map();
+  for (const r of RP.runs) players.set(r.name, [...(players.get(r.name) || []), r]);
+  for (const [name, tries] of players) {
+    const row = document.createElement("div"); row.className = "rpWho";
+    const all = document.createElement("label"), box = document.createElement("input"); box.type = "checkbox";
+    const on = tries.filter((r) => !r.hidden).length;
+    box.checked = on > 0; box.indeterminate = on > 0 && on < tries.length;
+    box.onchange = () => { for (const r of tries) r.hidden = !box.checked; rpApply(); };
+    all.append(box, ` ${name}`); row.append(all);
+    const list = document.createElement("div"); list.className = "rpTries";
+    for (const r of tries) {
+      const b = document.createElement("button"); b.className = "rpChip" + (r.hidden ? "" : " on");
+      const d = document.createElement("i"); d.style.background = r.col; b.append(d, fmt(r.score));
+      b.title = "Show or hide this try"; b.onclick = () => { r.hidden = !r.hidden; rpApply(); };
+      const only = document.createElement("button"); only.className = "rpOnly"; only.textContent = "only";
+      only.title = "Show just this try"; only.onclick = () => { for (const o of RP.runs) o.hidden = o !== r; rpApply(); };
+      list.append(b, only);
+    }
+    row.append(list); el.append(row);
+  }
 }
 function rpGate(msg) { $("rpMsg").textContent = msg; $("rpGate").classList.add("on"); $("rpCode").focus(); }
 async function rpLoad(date) {
@@ -1740,6 +1777,8 @@ async function rpLoad(date) {
   RP.runs = rows.slice(0, RP_MAX).map(rpAdd);
   RP.dur = Math.max(0, ...RP.runs.map((r) => r.dur));
   $("rpDay").textContent = `${head} · ${RP.total} round${RP.total === 1 ? "" : "s"}`;
+  RP.note = !RP.total ? "No rounds were recorded this day." : RP.total > RP_MAX ? `Showing the fastest ${RP_MAX} of ${RP.total}.` : "";
+  rpPick();
   rpList(!RP.total ? "No rounds were recorded this day." : RP.total > RP_MAX ? `Showing the fastest ${RP_MAX} of ${RP.total}.` : "");
   RP.playing = RP.runs.length > 0;
 }
@@ -1757,6 +1796,11 @@ function rpInit() {
   const toggle = () => { if (!RP.playing && RP.t >= RP.dur) RP.t = 0; RP.playing = !RP.playing && RP.dur > 0; };
   $("rpPlay").onclick = toggle;
   $("rpSpeed").onclick = () => { RP.speed = RP.speed >= 4 ? 0.5 : RP.speed * 2; $("rpSpeed").textContent = RP.speed + "×"; };
+  $("rpPickOpen").onclick = () => $("rpPick").classList.add("on");
+  $("rpPickClose").onclick = () => $("rpPick").classList.remove("on");
+  $("rpAll").onclick = () => { for (const r of RP.runs) r.hidden = false; rpApply(); };
+  $("rpNone").onclick = () => { for (const r of RP.runs) r.hidden = true; rpApply(); };
+  $("rpBest").onclick = () => { const seen = new Set(); for (const r of RP.runs) { r.hidden = seen.has(r.name); seen.add(r.name); } rpApply(); }; // runs come fastest first
   $("rpSeek").oninput = () => { RP.t = ($("rpSeek").value / 1000) * RP.dur; };
   $("rpOpen").onclick = () => {
     const code = $("rpCode").value.trim();
