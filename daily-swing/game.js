@@ -1691,15 +1691,18 @@ function rpUpdate(now) {
   $("rpPlay").textContent = RP.playing ? "⏸" : "▶";
 }
 // Name tags, pinned on the screen above each player.
+// RP_NAMES: "stack" lifts tags that would overlap, "overlap" leaves each above its player, "off" hides them
+// (except the player being followed). The choice is kept on this device.
+const RP_NAMES = { stack: "🏷 Stacked", overlap: "🏷 Overlap", off: "🏷 Off" };
 function rpTags() {
-  const placed = [];
+  const placed = [], mode = RP.names;
   for (const r of RP.runs) {
     const f = r.focus, s = r.tag.style;
     tmp.set(f.x, f.y, f.z).applyMatrix4(camera.matrixWorldInverse);
-    if (r.hidden || tmp.z > -0.5) { s.display = "none"; continue; }
+    if (r.hidden || tmp.z > -0.5 || (mode === "off" && RP.runs[RP.follow] !== r)) { s.display = "none"; continue; }
     tmp.set(f.x, f.y, f.z).project(camera);
     const x = ((tmp.x + 1) / 2) * W; let y = ((1 - tmp.y) / 2) * Hpx;
-    for (let i = 0; i < placed.length; i++) if (Math.abs(placed[i][0] - x) < 70 && Math.abs(placed[i][1] - y) < 20) { y = placed[i][1] - 22; i = -1; } // stack tags that would overlap
+    if (mode === "stack") for (let i = 0; i < placed.length; i++) if (Math.abs(placed[i][0] - x) < 70 && Math.abs(placed[i][1] - y) < 20) { y = placed[i][1] - 22; i = -1; } // stack tags that would overlap
     placed.push([x, y]);
     s.display = "block"; s.left = x + "px"; s.top = y + "px";
     s.opacity = RP.follow < 0 || RP.runs[RP.follow] === r ? 1 : 0.55;
@@ -1807,6 +1810,12 @@ function rpInit() {
   $("rpNext").onclick = () => rpLoad(shiftDay(RP.day, 1));
   const toggle = () => { if (!RP.playing && RP.t >= RP.dur) RP.t = 0; RP.playing = !RP.playing && RP.dur > 0; };
   $("rpPlay").onclick = toggle;
+  RP.names = RP_NAMES[store.get("dailyswing:replaynames", "stack")] ? store.get("dailyswing:replaynames", "stack") : "stack";
+  $("rpNames").textContent = RP_NAMES[RP.names];
+  $("rpNames").onclick = () => {
+    const modes = Object.keys(RP_NAMES); RP.names = modes[(modes.indexOf(RP.names) + 1) % modes.length];
+    store.set("dailyswing:replaynames", RP.names); $("rpNames").textContent = RP_NAMES[RP.names];
+  };
   $("rpSpeed").onclick = () => { RP.speed = RP.speed >= 4 ? 0.5 : RP.speed * 2; $("rpSpeed").textContent = RP.speed + "×"; };
   $("rpPickOpen").onclick = () => $("rpPick").classList.add("on");
   $("rpPickClose").onclick = () => $("rpPick").classList.remove("on");
