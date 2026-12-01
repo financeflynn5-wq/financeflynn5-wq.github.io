@@ -85,7 +85,9 @@
       background: rgba(255,255,255,.16); cursor: pointer; }
     .rpB:disabled { opacity: .3; cursor: default; }
     #rpDay { font-weight: 700; min-width: 220px; text-align: center; }
-    #rpSeek { flex: 1; max-width: 640px; accent-color: #ffe14d; }
+    #rpSeek { flex: 1; min-width: 0; max-width: 640px; accent-color: #ffe14d; }
+    #rpNames, #rpPickOpen { white-space: nowrap; }
+    @media (max-width: 480px) { #rp .rpRow:last-child { flex-wrap: wrap; } #rpSeek { order: 9; flex-basis: 100%; max-width: none; } #rpTime { flex: 1; min-width: 0; } #rpDay { min-width: 0; font-size: 14px; } }
     #rpTime { font-variant-numeric: tabular-nums; font-size: 14px; min-width: 112px; text-align: right; }
     #rpList { display: flex; gap: 6px; overflow-x: auto; justify-content: safe center; padding-bottom: 2px; }
     .rpChip { flex: none; border: 2px solid transparent; border-radius: 999px; padding: 5px 11px; color: #fff; font-size: 13px;
@@ -188,6 +190,7 @@
     <div class="rpRow">
       <button class="rpB" id="rpPlay" aria-label="Play or pause">▶</button>
       <button class="rpB" id="rpSpeed" aria-label="Speed">1×</button>
+      <button class="rpB" id="rpNames" aria-label="Name tags" title="Name tags: stacked, overlapping, or off">🏷 Stacked</button>
       <input type="range" id="rpSeek" min="0" max="1000" value="0" aria-label="Scrub">
       <span id="rpTime"></span>
     </div>
