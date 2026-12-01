@@ -63,4 +63,4 @@ grant execute on function public.get_replays(date, text) to anon, authenticated;
 - To change the passcode: `update public.replay_passcode set code = 'new-passcode';`
 - To make replays public later, the passcode check can be dropped from `get_replays` and a link added to the game.
 - A recording is about 10 KB. To clear old ones: `delete from public.replays where day < '2027-01-01';`
-- The page shows the fastest 24 rounds of a day at once.
+- The page shows up to 24 rounds of a day at once: every player's best round, then the fastest other tries.
