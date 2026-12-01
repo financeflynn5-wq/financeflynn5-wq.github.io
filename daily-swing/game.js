@@ -1774,14 +1774,24 @@ async function rpLoad(date) {
   if (!rows) return rpList(problem);
   rows = rows.filter((row) => rpOk(row.track));
   RP.total = rows.length;
-  RP.runs = rows.slice(0, RP_MAX).map(rpAdd);
+  RP.runs = rpChoose(rows).map(rpAdd);
   RP.dur = Math.max(0, ...RP.runs.map((r) => r.dur));
   $("rpDay").textContent = `${head} · ${RP.total} round${RP.total === 1 ? "" : "s"}`;
-  RP.note = !RP.total ? "No rounds were recorded this day." : RP.total > RP_MAX ? `Showing the fastest ${RP_MAX} of ${RP.total}.` : "";
+  RP.note = !RP.total ? "No rounds were recorded this day." : RP.total > RP_MAX ? `Showing ${RP_MAX} of ${RP.total}: everyone's best, then the fastest tries.` : "";
   rpPick();
-  rpList(!RP.total ? "No rounds were recorded this day." : RP.total > RP_MAX ? `Showing the fastest ${RP_MAX} of ${RP.total}.` : "");
+  rpList(!RP.total ? "No rounds were recorded this day." : RP.total > RP_MAX ? `Showing ${RP_MAX} of ${RP.total}: everyone's best, then the fastest tries.` : "");
   RP.playing = RP.runs.length > 0;
 }
+// Which rounds to show when there are more than RP_MAX: every player's best round first, so nobody is left out,
+// then the fastest of the other tries. Rows come fastest first and keep that order.
+function rpChoose(rows) {
+  if (rows.length <= RP_MAX) return rows;
+  const seen = new Set(), keep = new Set();
+  for (const row of rows) if (!seen.has(row.name)) { seen.add(row.name); if (keep.size < RP_MAX) keep.add(row); }
+  for (const row of rows) if (keep.size < RP_MAX) keep.add(row);
+  return rows.filter((row) => keep.has(row));
+}
+
 function rpInit() {
   document.body.classList.add("replay");
   $("title").classList.remove("on"); $("rp").hidden = false;
