@@ -1572,7 +1572,7 @@ setInterval(() => {
 const RP = { on: new URLSearchParams(location.search).has("replay"), runs: [], total: 0, t: 0, dur: 0, playing: false, speed: 1, follow: -1,
   orbit: 0, zoom: 1, drag: null, day: null, code: "", note: "", clock: 0, base: 0, view: { x: 0, y: 0, back: 34, height: 22, ahead: 12, rot: 0 } };
 const RP_COLORS = ["#ff5b3a", "#ffe14d", "#56a8ec", "#c77dff", "#ff8fc7", "#7be0c3", "#ff9a2e", "#ffffff", "#9be564", "#5d6bff", "#e5352b", "#22d3ee"];
-const RP_MAX = 24, RP_TRAIL = 18;
+const RP_MAX = 60, RP_TRAIL = 18; // every round loads; past RP_MAX the rest start hidden (Players panel) to keep phones smooth
 // Index of the last key at or before time t in a flat list with `n` numbers per key (-1 if t is before them all).
 function rpLast(arr, n, t) {
   let lo = -1, hi = arr.length / n - 1;
@@ -1774,15 +1774,17 @@ async function rpLoad(date) {
   if (!rows) return rpList(problem);
   rows = rows.filter((row) => rpOk(row.track));
   RP.total = rows.length;
-  RP.runs = rpChoose(rows).map(rpAdd);
-  RP.dur = Math.max(0, ...RP.runs.map((r) => r.dur));
+  const first = new Set(rpChoose(rows));
+  RP.runs = rows.map(rpAdd);
+  RP.runs.forEach((r, i) => { r.hidden = !first.has(rows[i]); });
+  RP.dur = Math.max(0, ...RP.runs.filter((r) => !r.hidden).map((r) => r.dur));
   $("rpDay").textContent = `${head} · ${RP.total} round${RP.total === 1 ? "" : "s"}`;
-  RP.note = !RP.total ? "No rounds were recorded this day." : RP.total > RP_MAX ? `Showing ${RP_MAX} of ${RP.total}: everyone's best, then the fastest tries.` : "";
+  RP.note = !RP.total ? "No rounds were recorded this day." : RP.total > RP_MAX ? `Playing ${RP_MAX} of ${RP.total} to start: everyone's best, then the fastest tries. Tap 👥 then Everyone to play every round.` : "";
   rpPick();
-  rpList(!RP.total ? "No rounds were recorded this day." : RP.total > RP_MAX ? `Showing ${RP_MAX} of ${RP.total}: everyone's best, then the fastest tries.` : "");
+  rpList(!RP.total ? "No rounds were recorded this day." : RP.total > RP_MAX ? `Playing ${RP_MAX} of ${RP.total} to start: everyone's best, then the fastest tries. Tap 👥 then Everyone to play every round.` : "");
   RP.playing = RP.runs.length > 0;
 }
-// Which rounds to show when there are more than RP_MAX: every player's best round first, so nobody is left out,
+// Which rounds start on screen when there are more than RP_MAX: every player's best round first, so nobody is left out,
 // then the fastest of the other tries. Rows come fastest first and keep that order.
 function rpChoose(rows) {
   if (rows.length <= RP_MAX) return rows;
