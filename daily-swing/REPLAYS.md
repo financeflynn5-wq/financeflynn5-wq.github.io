@@ -64,3 +64,4 @@ grant execute on function public.get_replays(date, text) to anon, authenticated;
 - To make replays public later, the passcode check can be dropped from `get_replays` and a link added to the game.
 - A recording is about 10 KB. To clear old ones: `delete from public.replays where day < '2027-01-01';`
 - Every round of a day is loaded (the database sends up to 200). Up to 60 play at once to start: every player's best round, then the fastest other tries. **Everyone** in the Players panel plays every round.
+- The 🏷 button sets the name tags: Stacked (tags that would overlap are lifted into a column), Overlap (each tag stays above its player), or Off (only the player you follow keeps a tag).
