@@ -741,8 +741,8 @@ void main(){
   float fil = ridged(pw * 2.6 + 2.0);
   col += cMain * pow(fil, 3.0) * 0.55 * cloud;
   float hotN = fbm(pw * 3.4 + 13.0);
-  col += vec3(1.0, 0.38, 0.08) * hot * (0.10 + 1.5 * pow(hotN, 2.2));
-  col += vec3(1.0, 0.82, 0.55) * pow(hot * hotN, 3.0) * 2.2;
+  col += vec3(1.0, 0.38, 0.08) * hot * (0.06 + 0.75 * pow(hotN, 2.2));
+  col += vec3(1.0, 0.82, 0.55) * pow(hot * hotN, 3.0) * 0.9;
   float dust = smoothstep(0.35, 0.75, ridged(pw * 1.9 + 21.0)) * (0.35 + 0.65 * band);
   col *= 1.0 - 0.8 * dust * smoothstep(0.3, 0.6, dens + 0.1);
   gl_FragColor = vec4(max(col, 0.0), 1.0);
@@ -2176,7 +2176,7 @@ class Player {
     for (const t of this.trails) tr.release(t);
     this.trails.length = 0;
     if (!m) return;
-    for (let i = 0; i < m.engines.length; i++) { const ti = tr.alloc(m.trail[0], m.trail[1], m.trail[2], m.trailW, 0.42); if (ti >= 0) this.trails.push(ti); }
+    for (let i = 0; i < m.engines.length; i++) { const ti = tr.alloc(m.trail[0] * 0.6, m.trail[1] * 0.6, m.trail[2] * 0.6, m.trailW * 0.7, 0.075); if (ti >= 0) this.trails.push(ti); }
   }
   reset() {
     const st = this.stats;
@@ -2335,7 +2335,7 @@ class Player {
     const k = (1 + this.boostAmt * 0.9) * (0.85 + 0.3 * Math.random());
     for (let i = 0; i < en.length; i++) {
       _v1.set(en[i][0], en[i][1], en[i][2]).applyQuaternion(this.quat).add(this.pos);
-      fx.add.sprite(_v1.x, _v1.y, _v1.z, m.glowSize * k, m.trail[0], m.trail[1], m.trail[2], 0.9);
+      fx.add.sprite(_v1.x, _v1.y, _v1.z, m.glowSize * k * 0.62, m.trail[0], m.trail[1], m.trail[2], 0.5);
       if (i < tr.length) fx.trails.setAnchor(tr[i], _v1.x, _v1.y, _v1.z);
     }
   }
@@ -2347,7 +2347,7 @@ class Player {
     if (this.shield > 0) {
       const d = Math.min(this.shield, amount);
       this.shield -= d; amount -= d;
-      fx.bubbles.flash(this, 6.5, hitPos, 0.25, 1.1, 2.0, 0.55);
+      fx.bubbles.flash(this, 6.5, hitPos, 0.07, 0.32, 0.6, 0.45);
       g.hud.flash('shield', 0.6); g.audio.shieldHit(); g.shake(0.18);
       if (this.shield <= 0) { g.audio.shieldDown(); g.hud.feed('SHIELDS DOWN', 'bad'); }
     }
@@ -2580,7 +2580,7 @@ class Carrier {
     for (const s of this.subs) { s.maxHp = s.hp; if (s.head) s.head.quaternion.identity(); if (s.mesh) s.mesh.material.emissiveIntensity = 1.5; }
     this.core = { name: 'CORE', isCore: true, local: new THREE.Vector3(0, 0, 80), pos: new THREE.Vector3(), vel: this.vel, radius: 9, hp: 1500 * hpS, maxHp: 0, alive: true, exposed: false };
     this.core.maxHp = this.core.hp;
-    M.shieldMesh.visible = true;
+    M.shieldMesh.visible = true; this.group.visible = true;
     this.trails = [];
     for (let i = 0; i < M.engines.length; i++) { const ti = game.fx.trails.alloc(2.4, 0.4, 0.14, 5.5, 0.9); if (ti >= 0) this.trails.push(ti); }
     this._sync();
@@ -3176,7 +3176,7 @@ class HUD {
     this._opacity('vigS', this.el.vigS, this.shdA);
 
     const car = g.carrier;
-    this._class('boss', this.el.boss, !!car && car.alive, 'hidden');
+    this._class('boss', this.el.boss, !(car && car.alive), 'hidden');
     if (car && car.alive) {
       const alive = car.subsAlive(), total = car.subs.length;
       if (car.core.exposed) {
@@ -3689,7 +3689,7 @@ class Game {
     const pos = c.pos;
     this.fx.explosion(pos, 7); this.fx.explosion(c.core.pos, 5);
     _v1.copy(c.fwd); this.fx.add.ring(pos.x, pos.y, pos.z, _v1.x, _v1.y, _v1.z, 1.6, 10, 190, 2.4, 1.2, 0.6, 0.9, 0.08);
-    _v1.copy(c.up); this.fx.add.ring(pos.x, pos.y, pos.z, _v1.x, _v1.y, _v1.z, 2.2, 10, 240, 0.9, 1.4, 2.4, 0.8, 0.06);
+    _v1.set(0, 1, 0).applyQuaternion(c.quat); this.fx.add.ring(pos.x, pos.y, pos.z, _v1.x, _v1.y, _v1.z, 2.2, 10, 240, 0.9, 1.4, 2.4, 0.8, 0.06);
     for (let i = 0; i < 40; i++) { randUnit(_v1); const sp = rand(30, 160); this.fx.debris.spawn(pos.x + _v1.x * 30, pos.y + _v1.y * 8, pos.z + _v1.z * 50, _v1.x * sp, _v1.y * sp, _v1.z * sp, rand(1, 3.5), rand(2.5, 5)); }
     this.audio.explosion(1, pos); this.shakeAt(pos, 1.6);
     const pts = 3000 * c.tier;
