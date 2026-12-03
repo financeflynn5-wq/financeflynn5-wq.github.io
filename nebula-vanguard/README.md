@@ -4,7 +4,7 @@ An original 3D space-dogfight game built with Three.js. The code was generated b
 
 ## Play
 
-Double-click **Play Nebula Vanguard.bat**. It starts a small local web server (needs Python) and opens the game at http://localhost:8765/. Close the minimised "Nebula Vanguard server" window when you're done.
+Double-click **Play Nebula Vanguard.bat**. It starts a small local web server (needs Python) and opens the game at http://127.0.0.1:8765/. Close the minimised "Nebula Vanguard server" window when you're done.
 
 An internet connection is needed the first time, because Three.js loads from the jsDelivr CDN.
 
