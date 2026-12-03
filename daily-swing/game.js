@@ -360,13 +360,15 @@ const Leaderboard = {
       try {
         const r = await this.call(`scores?day=eq.${encodeURIComponent(date)}&select=name,score,strokes,device&order=score.asc,created_at.asc&limit=400`);
         if (r.ok) {
-          const seen = new Set(), myAt = (store.get("dailyputt:official:" + date, null) || {}).at; // rows come best first: keep each player's first
-          return (await r.json()).filter((e) => !seen.has(e.device) && seen.add(e.device)).slice(0, 25)
-            .map((e) => ({ name: e.name, score: e.score, strokes: e.strokes, at: e.device === deviceId ? myAt : null }));
+          // Rows come best first, so each player's first row is their best. A player is their name (any capitals), so
+          // someone who plays on a phone and a computer shows once, with the faster time, not with whichever device they used last.
+          const key = (n) => String(n || "").trim().toLowerCase(), me = key(store.get("dailyputt:name", "")), seen = new Set();
+          return (await r.json()).filter((e) => !seen.has(key(e.name)) && seen.add(key(e.name))).slice(0, 25)
+            .map((e) => ({ name: e.name, score: e.score, strokes: e.strokes, me: (!!me && key(e.name) === me) || e.device === deviceId }));
         }
       } catch { /* fall back to this device's times */ }
     }
-    return mine.sort((a, b) => a.score - b.score).slice(0, 1); // offline: just this device's best
+    return mine.sort((a, b) => a.score - b.score).slice(0, 1).map((e) => ({ ...e, me: true })); // offline: just this device's best
   },
 };
 
@@ -1468,19 +1470,19 @@ function finish() {
   $("nameRow").style.display = isBest && !name ? "flex" : "none"; // a name is asked for once, then remembered
   $("name").value = name;
   $("share").hidden = !counts;
-  if (isBest && name) Leaderboard.submit(G.date, lastEntry).then((sent) => { if (!sent) toast("Could not reach the leaderboard"); showBoard(lastEntry.at); });
-  else showBoard(isBest ? undefined : (best || {}).at);
+  if (isBest && name) Leaderboard.submit(G.date, lastEntry).then((sent) => { if (!sent) toast("Could not reach the leaderboard"); showBoard(); });
+  else showBoard();
   setTimeout(() => $("end").classList.add("on"), 700);
 }
-async function showBoard(meAt) {
+async function showBoard() {
   const list = G.practice ? [] : await Leaderboard.top(G.date);
-  fillBoard($("board"), list, meAt);
+  fillBoard($("board"), list);
 }
-function fillBoard(el, list, meAt) {
+function fillBoard(el, list) {
   el.innerHTML = "";
   list.forEach((e, i) => {
     const li = document.createElement("li");
-    if (e.at && e.at === meAt) li.className = "me";
+    if (e.me) li.className = "me";
     const a = document.createElement("span"), b = document.createElement("span");
     a.textContent = `${i + 1}. ${e.name}`; b.textContent = `${fmt(e.score)}  (${e.strokes})`;
     li.append(a, b); el.append(li);
@@ -1498,7 +1500,7 @@ async function viewBoard(date) {
   $("boardView").classList.add("on");
   const asked = viewDay, list = await Leaderboard.top(asked);
   if (asked !== viewDay) return; // another day was picked while this one loaded
-  fillBoard($("viewList"), list, (store.get("dailyputt:official:" + asked, null) || {}).at);
+  fillBoard($("viewList"), list);
   $("viewEmpty").hidden = list.length > 0;
   $("viewEmpty").textContent = asked === today ? "No times yet today. Be the first!" : "No times were posted that day.";
 }
@@ -1516,7 +1518,7 @@ $("save").onclick = async () => {
   const sent = await Leaderboard.submit(G.date, lastEntry);
   if (!sent) toast("Could not reach the leaderboard");
   $("nameRow").style.display = "none";
-  showBoard(lastEntry.at);
+  showBoard();
 };
 $("share").onclick = async () => {
   const e = store.get(officialKey(), lastEntry);
