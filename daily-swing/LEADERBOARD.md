@@ -60,5 +60,5 @@ Run the SQL in `SECURITY.md` as well. After that the database times every round 
 ## Good to know
 
 - There is no login. `SECURITY.md` explains what stops fake times and what does not. To remove a time, open **Table Editor**, pick `scores` and delete the row.
-- Players can try as often as they like. Each device's best time of the day is the one shown.
+- Players can try as often as they like. Each player's best time of the day is the one shown. Rows with the same name (ignoring capitals) count as one player, so someone who plays on two devices shows once with their faster time.
 - If your table was created with the older one-attempt rule, run `alter table public.scores drop constraint if exists scores_day_device_key;` once.
