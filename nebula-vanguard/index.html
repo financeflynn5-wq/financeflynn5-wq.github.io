@@ -267,6 +267,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ───────────────────────── 1. UTILITIES ─────────────────────────
@@ -752,6 +753,7 @@ varying vec3 vDir;
 void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 
 const SKY_FRAG = /* glsl */`
+precision highp sampler3D;
 uniform samplerCube tCube; uniform sampler3D tNoise; uniform float uTime;
 varying vec3 vDir;
 void main(){
@@ -795,7 +797,7 @@ void main(){
   float core = exp(-d * d * 900.0) * 7.0;
   float halo = exp(-d * 7.0) * 0.9 + exp(-d * 2.6) * 0.12;
   float streak = exp(-abs(p.y) * 90.0) * exp(-abs(p.x) * 3.0) * 0.8;
-  float rays = pow(max(0.0, cos(atan(p.y, p.x) * 6.0 + uTime * 0.02)), 40.0) * exp(-d * 5.0) * 0.25;
+  float rays = pow(max(0.0, cos(atan(p.y, p.x + 1e-5) * 6.0 + uTime * 0.02)), 40.0) * exp(-d * 5.0) * 0.25;
   vec3 col = vec3(1.0, 0.93, 0.82) * core + mix(vec3(1.0, 0.7, 0.4), vec3(0.6, 0.75, 1.0), smoothstep(0.0, 0.6, d)) * halo
            + vec3(0.6, 0.8, 1.0) * streak + vec3(1.0, 0.85, 0.7) * rays;
   col *= 1.0 - smoothstep(0.8, 1.0, d);
@@ -855,8 +857,8 @@ void main(){
   vec3 wn = normalize(vWN);
   float lit = smoothstep(-0.12, 0.55, dot(wn, uSunDir));
   vec3 V = normalize(cameraPosition - vWP);
-  float rim = pow(1.0 - max(dot(wn, V), 0.0), 3.0);
-  gl_FragColor = vec4(col * (0.012 + lit) + uRim * rim * (0.06 + 0.6 * lit), 1.0);
+  float rim = pow(clamp(1.0 - dot(wn, V), 0.0, 1.0), 3.0);
+  gl_FragColor = vec4(col * (0.04 + lit) + uRim * rim * (0.06 + 0.6 * lit), 1.0);
 }`;
 const ATMO_FRAG = /* glsl */`
 uniform vec3 uSunDir; uniform vec3 uColor; uniform float uPower; uniform float uEdge;
@@ -1054,7 +1056,7 @@ class Background {
       return g;
     };
 
-    const gas = mkPlanet([-6200, 1100, -5200], 1500, { mode: 0, a: [0.82, 0.52, 0.34], b: [0.42, 0.18, 0.28], c: [0.92, 0.82, 0.66], rim: [0.35, 0.62, 1.0], atmo: [0.3, 0.6, 1.0], atmoScale: 1.045, atmoPow: 2.2, rz: 0.28, rx: 0.12 });
+    const gas = mkPlanet([6800, -600, -4800], 1500, { mode: 0, a: [0.82, 0.52, 0.34], b: [0.42, 0.18, 0.28], c: [0.92, 0.82, 0.66], rim: [0.35, 0.62, 1.0], atmo: [0.3, 0.6, 1.0], atmoScale: 1.045, atmoPow: 2.2, rz: 0.28, rx: 0.12 });
     {
       const tilt = new THREE.Group(); tilt.rotation.set(0.12, 0, 0.28); gas.add(tilt);
       const inner = 1500 * 1.35, outer = 1500 * 2.35;
@@ -1069,8 +1071,8 @@ class Background {
       ring.rotation.x = PI / 2; ring.renderOrder = -7;
       tilt.add(ring);
     }
-    mkPlanet([5200, -1400, -5600], 700, { mode: 1, a: [0.72, 0.35, 0.2], b: [0.48, 0.22, 0.14], c: [0.03, 0.16, 0.22], rim: [0.4, 0.75, 1.0], atmo: [0.35, 0.7, 1.0], atmoScale: 1.035, atmoPow: 2.6, ice: 1, rz: -0.3 });
-    mkPlanet([-3600, 1900, -6400], 260, { mode: 2, a: [0.55, 0.55, 0.58], b: [0.34, 0.34, 0.38], c: [0.25, 0.25, 0.28], rim: [0.3, 0.3, 0.35], rz: 0.5 });
+    mkPlanet([-2500, -1800, 6200], 700, { mode: 1, a: [0.72, 0.35, 0.2], b: [0.48, 0.22, 0.14], c: [0.03, 0.16, 0.22], rim: [0.4, 0.75, 1.0], atmo: [0.35, 0.7, 1.0], atmoScale: 1.035, atmoPow: 2.6, ice: 1, rz: -0.3 });
+    mkPlanet([4200, 2600, -6000], 260, { mode: 2, a: [0.55, 0.55, 0.58], b: [0.34, 0.34, 0.38], c: [0.25, 0.25, 0.28], rim: [0.3, 0.3, 0.35], rz: 0.5 });
   }
 
   setSize(w, h) { this.bufH = h; }
@@ -1149,7 +1151,7 @@ class AsteroidField {
   _build() {
     const variants = [];
     for (let i = 0; i < 5; i++) variants.push(this._geo(i * 17.3 + 1.7, i < 3 ? 3 : 2));
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.94, metalness: 0.02, flatShading: true });
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.05, flatShading: true, envMapIntensity: 0.3 });
     const items = [];
     const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.15;
     let guard = 0;
@@ -1167,7 +1169,7 @@ class AsteroidField {
       const vi = (Math.random() * 5) | 0;
       const sc = new THREE.Vector3(it.r * rand(0.75, 1.2), it.r * rand(0.75, 1.2), it.r * rand(0.75, 1.2));
       const bound = variants[vi].userData.maxR * Math.max(sc.x, sc.y, sc.z);
-      defs.push({ vi, index: counts[vi]++, x: it.x, y: it.y, z: it.z, s: sc, bound, r: bound * 0.86, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rand(TAU), rand(TAU), rand(TAU))), axis: randUnit(new THREE.Vector3()), spin: rand(0.03, 0.3) * clamp(14 / it.r, 0.15, 1.4), hue: rand(0.04, 0.1), sat: rand(0.04, 0.18), lum: rand(0.3, 0.52) });
+      defs.push({ vi, index: counts[vi]++, x: it.x, y: it.y, z: it.z, s: sc, bound, r: bound * 0.86, q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rand(TAU), rand(TAU), rand(TAU))), axis: randUnit(new THREE.Vector3()), spin: rand(0.03, 0.3) * clamp(14 / it.r, 0.15, 1.4), hue: rand(0.03, 0.09), sat: rand(0.08, 0.22), lum: rand(0.16, 0.3) });
     }
     this.meshes = variants.map((g, i) => {
       const m = new THREE.InstancedMesh(g, mat, Math.max(1, counts[i]));
@@ -1489,7 +1491,7 @@ varying vec4 vColor; varying vec2 vUv;
 void main(){
   float x = abs(vUv.x * 2.0 - 1.0);
   float a = 1.0 - x; a = a * a * (3.0 - 2.0 * a);
-  float f = pow(1.0 - vUv.y, 1.6);
+  float f = pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.6);
   float mx = max(vColor.r, max(vColor.g, vColor.b));
   vec3 col = mix(vColor.rgb, vec3(mx), exp(-x * x * 14.0) * 0.6);
   float al = a * f * vColor.a;
@@ -1578,7 +1580,8 @@ class TrailSystem {
       if (n > 0) { const o = (base + hd) * 3; tx = hx - ring[o]; ty = hy - ring[o + 1]; tz = hz - ring[o + 2]; }
       const inv = n > 0 ? 1 / n : 0;
       let v = base * 2;
-      for (let j = 0; j <= n; j++) {
+      const nd = Math.min(n, S - 1);
+      for (let j = 0; j <= nd; j++) {
         let px, py, pz, alpha;
         if (j === 0) {
           px = hx; py = hy; pz = hz;
@@ -1604,7 +1607,7 @@ class TrailSystem {
         U[u2] = 0; U[u2 + 1] = vv; U[u2 + 2] = 1; U[u2 + 3] = vv;
         v += 2;
       }
-      for (let j = n + 1; j < S; j++) {
+      for (let j = nd + 1; j < S; j++) {
         const p3 = v * 3, c4 = v * 4;
         P[p3] = P[p3 + 3] = 0; P[p3 + 1] = P[p3 + 4] = 0; P[p3 + 2] = P[p3 + 5] = 0; C[c4 + 3] = C[c4 + 7] = 0;
         v += 2;
@@ -1667,7 +1670,7 @@ const BUBBLE_FRAG = /* glsl */`
 uniform vec3 uHit; uniform float uT; uniform vec3 uColor;
 varying vec3 vN; varying vec3 vV; varying vec3 vO;
 void main(){
-  float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2);
+  float fres = pow(clamp(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0), 2.2);
   float ang = acos(clamp(dot(normalize(vO), uHit), -1.0, 1.0));
   float front = uT * 2.4;
   float q = (ang - front) / 0.22;
@@ -1785,7 +1788,7 @@ class Effects {
 
 // ───────────────────────── 6. SHIP MODELS ─────────────────────────
 const MAT = {
-  aHull: new THREE.MeshStandardMaterial({ color: 0xd9e4f2, metalness: 0.55, roughness: 0.38, flatShading: true, envMapIntensity: 1.1 }),
+  aHull: new THREE.MeshStandardMaterial({ color: 0xc4d0de, metalness: 0.6, roughness: 0.34, flatShading: true, envMapIntensity: 0.55 }),
   aDark: new THREE.MeshStandardMaterial({ color: 0x1b2433, metalness: 0.7, roughness: 0.45, flatShading: true }),
   aGlass: new THREE.MeshStandardMaterial({ color: 0x0a1a2a, metalness: 0.9, roughness: 0.12, emissive: 0x0a3a55, emissiveIntensity: 0.7 }),
   aGlowCyan: new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 1.7, 2.6) }),
@@ -2021,7 +2024,7 @@ const CORE_SHIELD_FRAG = /* glsl */`
 uniform float uTime; uniform vec3 uColor;
 varying vec3 vN; varying vec3 vV; varying vec3 vO;
 void main(){
-  float fres = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 1.8);
+  float fres = pow(clamp(1.0 - abs(dot(normalize(vN), normalize(vV))), 0.0, 1.0), 1.8);
   vec3 o = normalize(vO);
   float hex = 0.5 + 0.5 * sin(o.x * 18.0 + uTime) * sin(o.y * 18.0 - uTime * 0.7) * sin(o.z * 18.0 + uTime * 0.5);
   float sweep = 0.5 + 0.5 * sin(o.y * 9.0 - uTime * 3.0);
@@ -2189,7 +2192,7 @@ class Player {
   }
   showcase() {
     this.dead = false; this.model.group.visible = true;
-    this.obj.position.set(350, 60, 420); this.quat.identity();
+    this.obj.position.set(1000, 300, 1100); this.quat.identity();
     this.boostAmt = 0.25; this._allocTrails();
   }
 
@@ -3424,7 +3427,7 @@ class Game {
     this.background.attachCamera(this.camera);
     const sun = new THREE.DirectionalLight(0xfff0dc, 3.0); sun.position.copy(this.background.sunDir).multiplyScalar(100); this.scene.add(sun);
     const fill = new THREE.DirectionalLight(0x6a7cff, 0.7); fill.position.set(-this.background.sunDir.x, -0.3, -this.background.sunDir.z).multiplyScalar(100); this.scene.add(fill);
-    this.scene.add(new THREE.HemisphereLight(0x8a9cff, 0x3a1030, 0.55));
+    this.scene.add(new THREE.HemisphereLight(0x8a9cff, 0x3a1030, 0.3));
 
     this.asteroids = new AsteroidField(this.scene);
     this.fx = new Effects(this.scene);
@@ -3456,6 +3459,12 @@ class Game {
     this.composer = new EffectComposer(this.renderer, rt);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x, size.y), 0.75, 0.55, 0.92);
+    // Guard: scrub NaN/Inf and clamp extreme HDR before bloom, so a stray bad pixel can never smear into a black block.
+    this.composer.addPass(new ShaderPass({
+      uniforms: { tDiffuse: { value: null } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); bvec4 bad = isnan(c); if (bad.x || bad.y || bad.z || bad.w || any(isinf(c.rgb))) c = vec4(0.0, 0.0, 0.0, 1.0); gl_FragColor = vec4(min(c.rgb, vec3(60.0)), c.a); }',
+    }));
     this.composer.addPass(this.bloom);
     this.composer.addPass(new OutputPass());
 
