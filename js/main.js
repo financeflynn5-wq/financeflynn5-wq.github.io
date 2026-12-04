@@ -68,10 +68,11 @@
     const [first, ...rest] = SITE.name.split(" ");
     el.innerHTML = `
       <div class="wrap">
-        <a class="brand" href="./"><span class="logo" aria-hidden="true"></span><span>${esc(first)}</span>${rest.length ? " " + esc(rest.join(" ")) : ""}</a>
+        <a class="brand" href="./"><span class="logo" aria-hidden="true"></span><span>${esc(first)}</span>${rest.length ? `<span class="brand-rest"> ${esc(rest.join(" "))}</span>` : ""}</a>
         <nav class="nav-links">
           <a href="./#games" class="hide-sm">Games</a>
           <a href="competition.html" class="comp-link${document.body.dataset.page === "competition" ? " on" : ""}">Competition</a>
+          <a href="benchmark.html" class="bench-link${document.body.dataset.page === "benchmark" ? " on" : ""}"><span class="hide-sm">BattleBot </span>Benchmark</a>
           ${socialLinks("")}
         </nav>
       </div>`;
@@ -199,6 +200,7 @@
   function gamePage() {
     let id = new URLSearchParams(location.search).get("id");
     if (id === "daily-putt") id = "daily-swing"; // the game's old name: keep old links working
+    if (id === "battlebot-benchmark") { location.replace("benchmark.html"); return; } // moved to its own tab
     const g = GAMES.find((x) => x.id === id);
     const main = document.getElementById("game");
     if (!g) {
@@ -282,4 +284,12 @@
   if (document.body.dataset.page === "home") home();
   if (document.body.dataset.page === "game") gamePage();
   if (document.body.dataset.page === "competition") reveal();
+  if (document.body.dataset.page === "benchmark") {
+    document.querySelectorAll("[data-link]").forEach((el) => {
+      const url = SITE.links?.[el.dataset.link];
+      if (url) el.href = url;
+      else el.hidden = true;
+    });
+    reveal();
+  }
 })();
