@@ -79,6 +79,7 @@ img { max-width: 100%; display: block; }
   border: 2px solid rgba(255, 220, 160, 0.85); transform: rotate(-20deg);
 }
 .brand span { background: var(--fire-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.brand span.brand-rest { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: inherit; }
 .nav-links { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 .nav-links a {
   text-decoration: none; color: var(--muted); font-size: 14px; font-weight: 600;
@@ -517,3 +518,34 @@ footer .wrap { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; j
 .linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--sun); text-decoration: underline; cursor: pointer; }
 .prize-card .prize-plus { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .field[hidden] { display: none; }
+
+/* ── BattleBot Benchmark ───────────────────── */
+:root { --bench: #2fd0ff; --bench-grad: linear-gradient(90deg, #9af0ff, #2fd0ff 45%, #ff7a2f); }
+.nav-links a.bench-link { color: var(--bench); }
+.nav-links a.bench-link:hover, .nav-links a.bench-link.on { color: #021a24; background: var(--bench-grad); }
+.hero h1 .bench-glow { background: var(--bench-grad); -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 24px rgba(47, 208, 255, 0.45)); }
+.bench-hero { padding-bottom: 20px; }
+.bench-hero .eyebrow { color: var(--bench); background: rgba(47, 208, 255, 0.1); border-color: rgba(47, 208, 255, 0.3); }
+.bench-hero .eyebrow .dot { background: var(--bench); box-shadow: 0 0 10px var(--bench); }
+.bench-card .label { color: var(--bench); }
+.btn.bench { border: 0; color: #021a24; background: var(--bench-grad); box-shadow: 0 8px 30px rgba(47, 208, 255, 0.3); }
+.btn.bench:hover { background: var(--bench-grad); box-shadow: 0 10px 40px rgba(47, 208, 255, 0.55); }
+.bench-steps .step-n { color: #021a24; background: var(--bench-grad); box-shadow: 0 0 20px rgba(47, 208, 255, 0.4); }
+.bench-hero + main .side .btn-row { margin-top: 16px; }
+.bench-hero + main .live-band { margin-top: 40px; }
+@media (max-width: 560px) {
+  .topbar .nav-links a.bench-link { padding: 7px 10px; }
+  .topbar .nav-links .bench-link .hide-sm { display: none; }
+  /* Room for the Benchmark tab; these are still in the footer */
+  .topbar .nav-links a.s-discord { display: none; }
+  .topbar .brand-rest { display: none; }
+}
+@media (max-width: 400px) {
+  .topbar .nav-links a.s-youtube { display: none; }
+}
+.bench-card { transform: none; }
+.bench-card:hover { transform: translateY(-4px); }
+.bench-card .cover::after { display: none; }
+.bench-card .info { position: static; }
+.bench-card h2 { font-size: clamp(24px, 3vw, 32px); }
+.bench-card p { margin: 0; }
