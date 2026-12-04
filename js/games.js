@@ -16,9 +16,8 @@ window.SITE = {
   name: "Flynn's Games",
   tagline: "Games I build live on stream. Play them free in your browser.",
   // The big spotlight card at the top of the home page (a game id from the list below)
-  // Polar Penguin Fight until midnight Eastern tonight (its launch day), then The Daily Swing from then on.
   // To change it, set this to just one game id, like: featured: "daily-swing",
-  featured: Date.now() < Date.parse("2026-11-29T05:00:00Z") ? "polar-penguin-fight" : "daily-swing",
+  featured: "deepward",
   // Show the competition banner on the home page (false hides it)
   competitionBanner: true,
   // Paste your links here. Any left empty are hidden.
@@ -124,7 +123,7 @@ window.GAMES = [
   {
     id: "deepward",
     title: "Deepward",
-    status: "dev",
+    status: "playable",
     genre: "Roguelike",
     engine: "Three.js",
     tagline: "Nine stages down. The Warden waits at the bottom.",
@@ -132,6 +131,10 @@ window.GAMES = [
       "A top-down medieval roguelike with classes and online co-op. Fight through nine stages with a boss at the end of every third, then face the Warden of the Deep.",
       "Win a run to unlock harder Dread tiers.",
     ],
+    controls: "WASD to move, left and right click to attack, Space to dodge, Q F R for abilities, E to pick up and descend.",
+    play: "https://financeflynn5-wq.github.io/deepward/",
+    embed: true,
+    image: "img/deepward.jpg",
     colors: ["#3f7d6e", "#10161c"],
   },
   {
