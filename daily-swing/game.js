@@ -89,7 +89,20 @@ const WEATHER = {
   rain:   { name: "Rain", chance: 0.16, wind: [7, 16], wet: 1.35, tint: [0.5, 0.55, 0.63], sat: 0.25, haze: 0.6, fog: ["#8e98a8", 0.8, 50, 750], sun: ["#dfe6f0", 0.9], sky: 2.0, rain: 1 },
   mist:   { name: "Morning mist", chance: 0.12, wind: [0, 5], wet: 1.12, tint: [1, 1, 1], sat: 0.7, haze: 1, fog: ["#e3e9ee", 1.15, 20, 400], sun: ["#fff1d8", 1.9], sky: 1.8, rain: 0 },
 };
+// Holes before TYPES_FROM are the first design (one recipe, a gentle S-curve) and must never change: their leaderboards
+// and replays were played on them. From TYPES_FROM on, each day is one of several hole types, with set pieces on it.
+const TYPES_FROM = "2026-12-05";
+const isDate = (s) => /^\d{4}-\d\d-\d\d$/.test(s);
 function generateHole(seed) {
+  const H = isDate(seed) && seed < TYPES_FROM && !urlArg("type") && !urlArg("pieces") ? classicHole(seed) : typedHole(seed); // a link asking for a type or pieces gets them on any day
+  H.bridges ||= H.bridge ? [Object.assign(H.bridge, { over: H.creek, rise: 0.5 })] : [];
+  for (const k of ["pieces", "loops", "boosts", "pads"]) H[k] ||= [];
+  H.par ||= 4;
+  buildHeights(H);
+  finishPieces(H);
+  return H;
+}
+function classicHole(seed) {
   const r = mulberry32(hashStr("daily-putt:" + seed)); // the old name stays in the seed so every day's hole stays the same
   const rand = (a, b) => a + (b - a) * r();
   const sign = () => (r() < 0.5 ? -1 : 1);
@@ -225,9 +238,377 @@ function generateHole(seed) {
   const greenTilt = { x: Math.cos(ta) * tilt, y: Math.sin(ta) * tilt };
 
   const ramp = rand(-0.022, 0.022); // the whole hole climbs or drops from tee to green
-  const H = { seed, L, line, hw, green, cup, bounds, ponds, bunkers, obstacles, wind, weather, season, wet: WEATHER[weather].wet, path, waves, greenTilt, creek, bridge, ramp };
-  buildHeights(H);
-  return H;
+  return { seed, L, line, hw, green, cup, bounds, ponds, bunkers, obstacles, wind, weather, season, wet: WEATHER[weather].wet, path, waves, greenTilt, creek, bridge, ramp };
+}
+
+// ───────────────────────── Hole types and set pieces ─────────────────────────
+const HOLE_TYPES = { classic: "Classic", dogleg: "Dogleg", cape: "Lake carry", island: "Island green", split: "Split fairway", long: "Long and windy" };
+const TYPE_LIST = Object.keys(HOLE_TYPES);
+const PIECES = { loop: "a loop-the-loop", tunnel: "a tunnel", windmill: "a windmill", tower: "a tower", castle: "a castle", boost: "booster pads" };
+// A link can ask for a hole type, set pieces or weather, to try them out: ?type=island&pieces=loop,castle&weather=rain.
+// A round on such a link is practice, so it never reaches the leaderboard.
+const urlArg = (k) => (typeof location === "undefined" ? null : new URLSearchParams(location.search).get(k));
+const TRYING = ["type", "pieces", "weather"].some((k) => urlArg(k));
+function shuffled(list, r) {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+// The days go through the hole types in a shuffled order, so each type comes up once every six days.
+function holeType(seed) {
+  if (HOLE_TYPES[urlArg("type")]) return urlArg("type");
+  if (!isDate(seed)) return TYPE_LIST[hashStr("type:" + seed) % TYPE_LIST.length];
+  const k = TYPE_LIST.length, n = holeNumber(seed) - holeNumber(TYPES_FROM), cycle = Math.floor(n / k);
+  const order = (c) => shuffled(TYPE_LIST, mulberry32(hashStr("hole-types:" + c)));
+  const o = order(cycle);
+  if (cycle > 0 && o[0] === order(cycle - 1)[k - 1]) [o[0], o[1]] = [o[1], o[0]]; // never the same type two days running
+  return o[((n % k) + k) % k];
+}
+// A line along the ground, with lookups by distance along it.
+function mkPath(pts) {
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + dist(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1]));
+  const len = cum[cum.length - 1];
+  const seg = (s) => { let lo = 0, hi = pts.length - 2; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (cum[m] <= s) lo = m; else hi = m - 1; } return lo; };
+  return {
+    pts, len,
+    at(s) { // the point at distance s, the way the line runs (tx, ty) and the side to its left (nx, ny)
+      s = Math.max(0, Math.min(len, s));
+      const i = seg(s), [ax, ay] = pts[i], [bx, by] = pts[i + 1], l = cum[i + 1] - cum[i] || 1, k = (s - cum[i]) / l, tx = (bx - ax) / l, ty = (by - ay) / l;
+      return { x: ax + (bx - ax) * k, y: ay + (by - ay) * k, tx, ty, nx: -ty, ny: tx };
+    },
+    cut(s0, s1) { // the part of the line between two distances
+      const out = [];
+      for (let s = s0; s < s1; s += 4) { const p = this.at(s); out.push([p.x, p.y]); }
+      const p = this.at(s1); out.push([p.x, p.y]);
+      return out;
+    },
+    near(x, y) { // distance along the line of the point on it closest to (x, y)
+      let best = Infinity, at = 0;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const [ax, ay] = pts[i], [bx, by] = pts[i + 1], vx = bx - ax, vy = by - ay;
+        const t = clamp01(((x - ax) * vx + (y - ay) * vy) / (vx * vx + vy * vy || 1)), d = dist(x, y, ax + vx * t, ay + vy * t);
+        if (d < best) { best = d; at = cum[i] + t * (cum[i + 1] - cum[i]); }
+      }
+      return at;
+    },
+  };
+}
+// Walk out from the tee (heading up the map): each leg goes straight, or bends by `turn` radians (+ is to the left).
+function walkPath(legs) {
+  let x = 0, y = 0, a = Math.PI / 2;
+  const pts = [[0, 0]];
+  for (const { len, turn = 0 } of legs) {
+    const n = Math.max(1, Math.ceil(len / 4)), da = turn / n, s = len / n;
+    for (let i = 0; i < n; i++) { a += da / 2; x += Math.cos(a) * s; y += Math.sin(a) * s; a += da / 2; pts.push([x, y]); }
+  }
+  return pts;
+}
+// Distance to the middle of the fairway, measured as if every fairway were H.hw wide. A hole can have more than one
+// fairway (a split fairway's two routes), each with its own width; the first holes have just H.line.
+function fairD(H, x, y) {
+  if (!H.fair) return distToLine(H.line, x, y);
+  let best = Infinity;
+  for (const f of H.fair) best = Math.min(best, distToLine(f.line, x, y) - f.hw + H.hw);
+  return best;
+}
+function inWater(e, x, y, pad = 0) { // inside a pond, but not on its island
+  return inEllipse(e, x, y, pad) && !(e.isle && dist(x, y, e.isle.x, e.isle.y) < e.isle.r - pad);
+}
+function inRect(k, x, y, pad = 0) { // k: centre, unit direction (ux, uy), half length hl and half width hw
+  const dx = x - k.x, dy = y - k.y;
+  return Math.abs(dx * k.ux + dy * k.uy) < k.hl + pad && Math.abs(-dx * k.uy + dy * k.ux) < k.hw + pad;
+}
+function ellipsesTouch(a, b, pad) {
+  if (inEllipse(b, a.x, a.y, pad) || inEllipse(a, b.x, b.y, pad)) return true;
+  const c = Math.cos(a.rot), s = Math.sin(a.rot);
+  for (let i = 0; i < 24; i++) {
+    const t = (i / 24) * Math.PI * 2, lx = Math.cos(t) * (a.rx + pad), ly = Math.sin(t) * (a.ry + pad);
+    if (inEllipse(b, a.x + lx * c - ly * s, a.y + lx * s + ly * c)) return true;
+  }
+  return false;
+}
+
+function typedHole(seed) {
+  const r = mulberry32(hashStr("daily-swing:" + seed));
+  const rand = (a, b) => a + (b - a) * r(), sign = () => (r() < 0.5 ? -1 : 1);
+  const type = holeType(seed), side = sign(); // side: the way a dogleg or the lake's bend turns (1 = right)
+  let hw = rand(14, 18), par = 4, typeName = HOLE_TYPES[type], pts, elbow = null, firstLeg = 0;
+  if (type === "classic") { // the first design: a gentle S-curve
+    const L = rand(330, 430), ctrl = [[0, 0]];
+    for (let i = 1, x = 0; i <= 4; i++) { x += sign() * rand(14, 50); ctrl.push([x, (L * i) / 4]); }
+    pts = [];
+    for (let i = 0; i < 4; i++) {
+      const p0 = ctrl[Math.max(i - 1, 0)], p1 = ctrl[i], p2 = ctrl[i + 1], p3 = ctrl[Math.min(i + 2, 4)];
+      for (let k = 0; k < 16; k++) {
+        const t = k / 16, t2 = t * t, t3 = t2 * t, cr = (a, b, c, d) => 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3);
+        pts.push([cr(p0[0], p1[0], p2[0], p3[0]), cr(p0[1], p1[1], p2[1], p3[1])]);
+      }
+    }
+    pts.push(ctrl[4]);
+  } else if (type === "dogleg") { // straight out, then a sharp bend round a wood
+    const L = rand(350, 420), turn = rand(1.0, 1.4), arc = rand(30, 42) * turn;
+    firstLeg = L * rand(0.5, 0.57) - arc / 2;
+    pts = walkPath([{ len: firstLeg }, { len: arc, turn: -side * turn }, { len: L - firstLeg - arc }]);
+    typeName = side > 0 ? "Dogleg right" : "Dogleg left";
+    elbow = firstLeg + arc / 2;
+  } else if (type === "cape") { // a long bend round a lake: go the long way, or carry the water
+    const L = rand(340, 400), a0 = rand(60, 85), a2 = rand(40, 60);
+    pts = walkPath([{ len: a0 }, { len: L - a0 - a2, turn: -side * rand(1.35, 1.7) }, { len: a2 }]);
+    elbow = a0 + (L - a0 - a2) / 2;
+  } else if (type === "island") {
+    const L = rand(330, 390);
+    pts = walkPath([{ len: L * 0.4 }, { len: L * 0.25, turn: sign() * rand(0.15, 0.4) }, { len: L * 0.35 }]);
+  } else if (type === "split") {
+    pts = walkPath([{ len: rand(360, 420), turn: sign() * rand(0, 0.25) }]);
+  } else { // long, straight, and into the wind
+    const L = rand(445, 490);
+    par = 5; hw = rand(13, 16);
+    pts = walkPath([0.35, 0.3, 0.35].map((k) => ({ len: L * k, turn: rand(-0.12, 0.12) })));
+  }
+  let P = mkPath(pts), fair = null, split = null;
+  const end = P.at(P.len), green = { x: end.x, y: end.y, r: rand(15, 19) };
+  const ca = rand(0, Math.PI * 2), cd = rand(0, green.r * 0.55);
+  const cup = { x: green.x + Math.cos(ca) * cd, y: green.y + Math.sin(ca) * cd };
+  if (type === "split") { // two ways round the middle: a wide route that is longer, and a narrow one that is shorter
+    const f = P.len * rand(0.27, 0.32), m = f + P.len * rand(0.38, 0.44), wide = rand(44, 54), tight = rand(15, 21), hw2 = rand(8, 10.5);
+    const branch = (o) => Array.from({ length: 41 }, (_, i) => {
+      const t = i / 40, q = P.at(f + (m - f) * t), k = (o * (1 - Math.cos(t * Math.PI * 2))) / 2;
+      return [q.x + q.nx * k, q.y + q.ny * k];
+    });
+    const risky = branch(-side * tight);
+    split = { f, m, wide, tight, hw2, risky: mkPath(risky), axis: P };
+    pts = [...P.cut(0, f), ...branch(side * wide).slice(1, -1), ...P.cut(m, P.len)];
+    P = mkPath(pts);
+    fair = [{ line: pts, hw }, { line: risky, hw: hw2 }];
+  }
+  const all = fair ? fair.flatMap((f) => f.line) : pts, xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
+  const bounds = { minX: Math.min(...xs) - 55, maxX: Math.max(...xs) + 55, minY: Math.min(-28, Math.min(...ys) - 40), maxY: Math.max(Math.max(...ys) + 40, green.y + green.r + 24) };
+
+  const ponds = [], bridges = [], loops = [], keep = []; // keep: room taken by set pieces and bridges
+  const ask = (urlArg("pieces") || "").split(",").filter((k) => PIECES[k]);
+  const taken = (x, y, rad) => keep.some((k) => (k.ux == null ? dist(x, y, k.x, k.y) < rad + k.r : inRect(k, x, y, rad)));
+  const soaked = (x, y, pad) => ponds.some((q) => inEllipse(q, x, y, pad));
+  let creek = null, isle = null, lastS = P.len - 40; // set pieces stand before lastS
+  if (type === "island") { // water all round the green, and a bridge out to it
+    const d = P.at(P.len), back = rand(4, 9);
+    const lake = { x: green.x - d.tx * back, y: green.y - d.ty * back, rx: green.r + rand(22, 28), ry: green.r + back + rand(26, 32), rot: Math.atan2(d.ny, d.nx) };
+    isle = lake.isle = { x: green.x, y: green.y, r: green.r + 7 };
+    ponds.push(lake);
+    let s = isle.r;
+    while (inEllipse(lake, green.x - d.tx * s, green.y - d.ty * s)) s += 0.5; // the shore, straight back toward the tee
+    bridges.push({ x: green.x - d.tx * ((isle.r + s) / 2), y: green.y - d.ty * ((isle.r + s) / 2), tx: d.tx, ty: d.ty, half: (s - isle.r) / 2 + 2, w: 4.6, over: lake, rise: 1.4, wood: true });
+    fair = [{ line: P.cut(0, P.len - s - 5), hw }];
+    lastS = P.len - s - 30;
+  }
+  if (type === "cape") { // the biggest lake that fits inside the bend
+    const e = P.at(elbow), ix = -side * e.nx, iy = -side * e.ny;
+    let lake = null;
+    for (let d = hw + 18; d < hw + 80; d += 5) {
+      for (let size = 72; size >= 26; size -= 3) {
+        const c = { x: e.x + ix * d, y: e.y + iy * d, rx: size, ry: size * 0.72, rot: Math.atan2(e.ty, e.tx) };
+        if (pts.some(([x, y]) => inEllipse(c, x, y, hw + 5)) || inEllipse(c, 0, 0, 30) || inEllipse(c, green.x, green.y, green.r + 12)) continue;
+        if (!lake || size > lake.rx) lake = c;
+        break;
+      }
+    }
+    if (lake) {
+      ponds.push(lake);
+      if (r() < 0.5) { // sometimes a long wooden bridge straight across, a short cut for the cart
+        const span = (P.len - elbow) * 0.55, A = P.at(elbow - span), B = P.at(elbow + span), l = dist(A.x, A.y, B.x, B.y), tx = (B.x - A.x) / l, ty = (B.y - A.y) / l;
+        let first = -1, last = -1;
+        for (let s = 0; s <= l; s += 0.5) if (inEllipse(lake, A.x + tx * s, A.y + ty * s)) { if (first < 0) first = s; last = s; }
+        const half = (last - first) / 2 + 3, mid = (first + last) / 2;
+        if (first > 0 && half < 60) bridges.push({ x: A.x + tx * mid, y: A.y + ty * mid, tx, ty, half, w: 4.6, over: lake, rise: 1.3, wood: true });
+      }
+    }
+  }
+  for (const q of bridges) keep.push({ x: q.x, y: q.y, ux: q.tx, uy: q.ty, hl: q.half + 6, hw: q.w + 3 });
+  // A creek right across the hole that the cart can only cross through a loop-the-loop.
+  const range = type === "dogleg" ? [110, firstLeg - 25] : type === "classic" || type === "long" ? [P.len * 0.3, P.len * 0.55] : type === "island" ? [P.len * 0.3, P.len * 0.48] : null;
+  if (range && range[1] > range[0] + 10 && (ask.length ? ask.includes("loop") : r() < 0.45)) {
+    const p = P.at(rand(range[0], range[1])), tilt = sign() * rand(0.45, 0.7); // at an angle, so it shows from the tee
+    creek = { x: p.x, y: p.y, rx: 0, ry: rand(3.8, 4.6), rot: Math.atan2(p.ny, p.nx), creek: true };
+    const c = Math.cos(creek.rot), s = Math.sin(creek.rot);
+    creek.rx = Math.max(...[bounds.minX, bounds.maxX].flatMap((x) => [bounds.minY, bounds.maxY].map((y) => Math.abs((x - p.x) * c + (y - p.y) * s)))) + 30;
+    ponds.push(creek);
+    const ux = p.tx * Math.cos(tilt) - p.ty * Math.sin(tilt), uy = p.tx * Math.sin(tilt) + p.ty * Math.cos(tilt);
+    const ls = Math.sign(ux * p.ty - uy * p.tx) || 1, E = 15, sig = 5.6; // the loop shifts its track away from the creek, toward the green
+    const L = { x: p.x, y: p.y, ux, uy, sx: -uy * ls, sy: ux * ls, E, rho: 6.5, sig };
+    loops.push(L);
+    keep.push({ x: p.x, y: p.y, r: 24 }, { x: p.x + L.sx * sig / 2, y: p.y + L.sy * sig / 2, ux, uy, hl: E + 22, hw: sig / 2 + 5 }); // and a clear run-up at each end
+  }
+  if (split) { // water between the two routes, or room for a set piece
+    const { f, m, wide, tight, hw2, axis } = split, mid = axis.at((f + m) / 2);
+    const half = (wide - hw + tight - hw2) / 2, off = (side * (wide - hw - (tight - hw2))) / 2, x = mid.x + mid.nx * off, y = mid.y + mid.ny * off;
+    const tmp = { line: pts, hw, fair };
+    if (half > 9 && r() < 0.65) {
+      const e = { x, y, rx: (m - f) * rand(0.22, 0.3), ry: half - 3, rot: Math.atan2(mid.ty, mid.tx) };
+      const dry = () => Array.from({ length: 24 }, (_, i) => i / 24 * Math.PI * 2).every((t) => {
+        const lx = Math.cos(t) * e.rx, ly = Math.sin(t) * e.ry, c = Math.cos(e.rot), s = Math.sin(e.rot);
+        return fairD(tmp, e.x + lx * c - ly * s, e.y + lx * s + ly * c) > hw + 1.5;
+      });
+      while (e.rx > 12 && !dry()) { e.rx *= 0.9; e.ry = Math.max(6, e.ry * 0.95); }
+      if (dry()) ponds.push(e);
+    } else split.middle = { x, y, tx: mid.tx, ty: mid.ty, room: half };
+  }
+
+  // Set pieces. Each needs room on or beside the fairway, away from the tee, the green, water and each other.
+  const free = (x, y, rad) => dist(x, y, 0, 0) > rad + 32 && dist(x, y, green.x, green.y) > rad + green.r + 16 && !taken(x, y, rad) && !soaked(x, y, rad + 3);
+  const spot = (s0, s1, offK, rad) => {
+    for (let i = 0; i < 40; i++) {
+      const s = rand(P.len * s0, Math.min(P.len * s1, lastS)), p = P.at(s), off = rand(-offK, offK) * hw, x = p.x + p.nx * off, y = p.y + p.ny * off;
+      if (free(x, y, rad)) return { p, x, y };
+    }
+    return null;
+  };
+  const straight = (s, span) => { const a = P.at(s - span), b = P.at(s + span); return a.tx * b.tx + a.ty * b.ty > 0.97; };
+  const across = (kind, W, D, extra) => { // a piece that stands right across the fairway: a castle or a tunnel through a hill
+    const rad = Math.hypot(W / 2, D / 2);
+    for (let i = 0; i < 30; i++) {
+      const s = rand(P.len * 0.32, Math.min(P.len * 0.7, lastS)), p = P.at(s);
+      if (!straight(s, D) || !free(p.x, p.y, rad + 6)) continue;
+      return { kind, x: p.x, y: p.y, ux: p.tx, uy: p.ty, W, D, rect: { hl: D / 2 + 12, hw: W / 2 + 6 }, ...extra };
+    }
+    return null;
+  };
+  const make = {
+    tower: (q = spot(0.22, 0.8, 0.65, 20)) => q && { kind: "tower", x: q.x, y: q.y, r: rand(3.3, 4.1), h: rand(16, 25), roof: Math.floor(r() * 4), keep: 20 },
+    windmill: (q = spot(0.3, 0.82, 0.45, 22)) => q && { kind: "windmill", x: q.x, y: q.y, ux: -q.p.tx, uy: -q.p.ty, r: 4.4, h: 15, keep: 22, spin: sign() * rand(0.8, 1.25), phase: rand(0, 6.3) },
+    castle: () => across("castle", 2 * hw + rand(6, 12), rand(13, 17), { T: 2, G: 8.5, wallH: rand(6, 7.5), gateH: 5.6, tr: 3.1 }),
+    tunnel: () => across("tunnel", 2 * hw + rand(14, 22), rand(15, 19), { Cw: 9, Hh: rand(7.5, 9), roof: 6.3 }),
+  };
+  const pieces = [];
+  const put = (pc) => {
+    pieces.push(pc);
+    keep.push(pc.rect ? { x: pc.x, y: pc.y, ux: pc.ux, uy: pc.uy, ...pc.rect } : { x: pc.x, y: pc.y, r: pc.keep });
+  };
+  if (split?.middle && !ask.length && split.middle.room > 8) { // a landmark between the two routes
+    const m = split.middle, pc = r() < 0.5 ? make.tower({ x: m.x, y: m.y, p: { tx: m.tx, ty: m.ty } }) : make.windmill({ x: m.x, y: m.y, p: { tx: m.tx, ty: m.ty } });
+    if (free(m.x, m.y, 4)) put(pc);
+  }
+  const pool = ask.length ? ask.filter((k) => make[k]) : shuffled({ classic: ["tunnel", "castle", "windmill", "tower"], dogleg: ["windmill", "tower", "castle", "tunnel"],
+    cape: ["windmill", "tower", "castle"], island: ["windmill", "tower", "castle", "tunnel"], split: ["windmill", "tower"], long: ["tunnel", "castle", "windmill", "tower"] }[type], r);
+  const want = ask.length ? pool.length + pieces.length : pieces.length + (loops.length ? 1 : 2) + (r() < 0.4 ? 1 : 0);
+  for (const kind of pool) {
+    if (pieces.length >= want) break;
+    if ((kind === "castle" || kind === "tunnel") && pieces.some((p) => p.rect)) continue; // one wall across the fairway is plenty
+    if (pieces.some((p) => p.kind === kind)) continue; // and one of each
+    const pc = make[kind]();
+    if (pc) put(pc);
+  }
+  // Hot Wheels booster pads: drive over one the way its arrows point for a burst of speed.
+  const boosts = [], wantBoost = ask.length ? (ask.includes("boost") ? 2 : 0) : r() < 0.55 ? 1 + (r() < 0.35 ? 1 : 0) : 0;
+  for (let i = 0; i < 6 && boosts.length < wantBoost; i++) {
+    const q = spot(0.12, 0.8, 0.35, 8);
+    if (!q) continue;
+    boosts.push({ x: q.x, y: q.y, ux: q.p.tx, uy: q.p.ty, hl: 3.6, hw: 2.4 });
+    keep.push({ x: q.x, y: q.y, r: 8 });
+  }
+
+  // Smaller ponds beside the fairway.
+  const wantPonds = ponds.length + (type === "cape" || type === "island" || type === "split" ? (r() < 0.4 ? 1 : 0) : 1 + (r() < 0.45 ? 1 : 0));
+  for (let tries = 0; tries < 60 && ponds.length < wantPonds; tries++) {
+    const p = P.at(P.len * rand(0.2, 0.85)), off = r() < 0.25 ? rand(-5, 5) : sign() * rand(hw * 0.6, hw + 18);
+    const e = { x: p.x + p.nx * off, y: p.y + p.ny * off, rx: rand(12, 21), ry: rand(8, 14), rot: rand(0, Math.PI) };
+    if (dist(e.x, e.y, 0, 0) < e.rx + 30 || dist(e.x, e.y, green.x, green.y) < green.r + e.rx + 8) continue;
+    if (ponds.some((q) => ellipsesTouch(e, q, 8)) || taken(e.x, e.y, e.rx + 4)) continue;
+    ponds.push(e);
+  }
+
+  const bunkers = [];
+  const bunkerOk = (e, pad) => !soaked(e.x, e.y, e.rx + pad) && !taken(e.x, e.y, e.rx + 2) && !bunkers.some((q) => dist(e.x, e.y, q.x, q.y) < e.rx + q.rx + pad);
+  if (!isle) {
+    const greenside = 1 + (r() < 0.7 ? 1 : 0) + (r() < 0.3 ? 1 : 0);
+    for (let tries = 0; tries < 40 && bunkers.length < greenside; tries++) {
+      const a = rand(0, Math.PI * 2), ry = rand(4, 6);
+      const e = { x: green.x + Math.cos(a) * (green.r + ry + 2), y: green.y + Math.sin(a) * (green.r + ry + 2), rx: rand(6, 10), ry, rot: a + Math.PI / 2 };
+      if (bunkerOk(e, 2)) bunkers.push(e);
+    }
+  }
+  const wantBunkers = bunkers.length + 2 + (r() < 0.6 ? 1 : 0) + (r() < 0.35 ? 1 : 0);
+  for (let tries = 0; tries < 90 && bunkers.length < wantBunkers; tries++) {
+    const p = P.at(P.len * rand(0.18, 0.88)), off = sign() * rand(hw - 3, hw + 6);
+    const e = { x: p.x + p.nx * off, y: p.y + p.ny * off, rx: rand(6, 10), ry: rand(4, 7), rot: rand(0, Math.PI) };
+    if (dist(e.x, e.y, green.x, green.y) < green.r + e.rx + 6 || (isle && soaked(e.x, e.y, e.rx + 8))) continue;
+    if (bunkerOk(e, 3)) bunkers.push(e);
+  }
+  if (elbow != null && type === "dogleg") { // a bunker through the bend, for drives that run on too far
+    const p = P.at(elbow + rand(0, 15)), off = side * (hw + rand(3, 8));
+    const e = { x: p.x + p.nx * off, y: p.y + p.ny * off, rx: rand(9, 13), ry: rand(5, 7), rot: Math.atan2(p.ty, p.tx) };
+    if (bunkerOk(e, 2)) bunkers.push(e);
+  }
+  if (split) for (let tries = 0, n = 0; tries < 30 && n < 2; tries++) { // pot bunkers along the outside of the short route
+    const R = split.risky, p = R.at(R.len * rand(0.2, 0.8)), off = -side * (split.hw2 + rand(1, 5));
+    const e = { x: p.x + p.nx * off, y: p.y + p.ny * off, rx: rand(4.5, 7), ry: rand(3.5, 5), rot: rand(0, Math.PI) };
+    if (bunkerOk(e, 2)) { bunkers.push(e); n++; }
+  }
+  const clearOfHazards = (x, y, pad) => !soaked(x, y, pad) && !bunkers.some((q) => inEllipse(q, x, y, pad));
+
+  // A cart path down one side, when a side is free of water, sand and set pieces.
+  let path = null;
+  for (const s of creek || type === "split" || isle ? [] : r() < 0.5 ? [1, -1] : [-1, 1]) {
+    const line = [];
+    for (let i = 0; i <= 40; i++) { const p = P.at((i / 40) * P.len * 0.93); line.push([p.x + p.nx * s * (hw + 6), p.y + p.ny * s * (hw + 6)]); }
+    if (line.every(([x, y]) => clearOfHazards(x, y, 3) && !taken(x, y, 3) && !onBridge({ bridges }, x, y, 3))) { path = line; break; }
+  }
+
+  // Trees: a wood filling the inside of a dogleg, then trees all round.
+  const shape = { line: pts, hw, fair }, obstacles = [];
+  const treeOk = (x, y, rad, gap) => fairD(shape, x, y) >= hw + rad + gap && !(path && distToLine(path, x, y) < rad + 3) &&
+    dist(x, y, green.x, green.y) >= green.r + rad + 7 && dist(x, y, 0, 0) >= 16 && clearOfHazards(x, y, rad + 2) && !taken(x, y, rad + 2) &&
+    x > bounds.minX + 3 && x < bounds.maxX - 3 && y > bounds.minY + 3 && y < bounds.maxY - 3;
+  if (type === "dogleg") {
+    const e = P.at(elbow), ix = -side * e.nx, iy = -side * e.ny;
+    for (let tries = 0, n = 0; tries < 500 && n < 28; tries++) {
+      const d = rand(hw + 6, hw + 75), along = rand(-60, 25), x = e.x + ix * d + e.tx * along, y = e.y + iy * d + e.ty * along, rad = rand(3.4, 5.4), pine = r() < 0.7;
+      if (!treeOk(x, y, rad, 2) || obstacles.some((o) => dist(x, y, o.x, o.y) < rad + o.r + 1.5)) continue;
+      obstacles.push({ x, y, r: rad, kind: "tree", pine, h: rad * (pine ? 3.5 : 2.8) }); n++;
+    }
+  }
+  const area = (bounds.maxX - bounds.minX) * (bounds.maxY - bounds.minY), wantTrees = obstacles.length + Math.min(160, Math.round(area / 900));
+  for (let tries = 0; tries < 1500 && obstacles.length < wantTrees; tries++) {
+    const x = rand(bounds.minX + 5, bounds.maxX - 5), y = rand(bounds.minY + 5, bounds.maxY - 5), rad = rand(3, 5.5), pine = r() < 0.6;
+    if (!treeOk(x, y, rad, 5) || obstacles.some((o) => dist(x, y, o.x, o.y) < rad + o.r + 6)) continue;
+    obstacles.push({ x, y, r: rad, kind: "tree", pine, h: rad * (pine ? 3.4 : 2.7) });
+  }
+  const wantRocks = 2 + Math.floor(r() * 3);
+  for (let tries = 0, n = 0; tries < 40 && n < wantRocks; tries++) {
+    const p = P.at(P.len * rand(0.2, 0.85)), off = rand(-hw + 3, hw - 3), x = p.x + p.nx * off, y = p.y + p.ny * off;
+    if (!clearOfHazards(x, y, 5) || dist(x, y, green.x, green.y) < green.r + 10 || taken(x, y, 6)) continue;
+    obstacles.push({ x, y, r: rand(1.8, 2.4), kind: "rock" }); n++;
+  }
+  for (let tries = 0; tries < 30; tries++) { // the mower, sweeping across a clear stretch of fairway
+    const p = P.at(P.len * rand(0.18, 0.85)), span = hw + 6;
+    if ([-1, -0.5, 0, 0.5, 1].some((k) => { const x = p.x + p.nx * span * k, y = p.y + p.ny * span * k; return !clearOfHazards(x, y, 4) || taken(x, y, 6); })) continue;
+    obstacles.push({ kind: "mower", cx: p.x, cy: p.y, nx: p.nx, ny: p.ny, span, period: rand(8, 12), x: p.x, y: p.y, r: 2.6, a: 0 });
+    break;
+  }
+
+  let weather = "sunny";
+  {
+    let t = r();
+    for (const k in WEATHER) { if (t < WEATHER[k].chance) { weather = k; break; } t -= WEATHER[k].chance; }
+    if (type === "long" && weather === "mist") weather = "windy"; // a still, misty day would not be into the wind
+    if (WEATHER[urlArg("weather")]) weather = urlArg("weather");
+  }
+  const wr = WEATHER[weather].wind;
+  const wind = { angle: rand(0, Math.PI * 2), mph: Math.round(rand(wr[0], wr[1])) };
+  if (type === "long") { wind.angle = Math.atan2(-green.y, -green.x) + rand(-0.3, 0.3); wind.mph = Math.max(wind.mph, Math.round(rand(11, 17))); } // from the green, in your face
+  const season = ["summer", "autumn", "blossom"][Math.floor(r() * 3)];
+  const waves = [[260, 3.8], [150, 2.5], [80, 1.3], [48, 0.6]].map(([len, amp]) => {
+    const a = rand(0, Math.PI * 2), k = (Math.PI * 2) / len;
+    return { kx: Math.cos(a) * k, ky: Math.sin(a) * k, ph: rand(0, 7), amp };
+  });
+  const ta = rand(0, Math.PI * 2), tilt = rand(0.012, 0.04);
+  const greenTilt = { x: Math.cos(ta) * tilt, y: Math.sin(ta) * tilt };
+  const ramp = rand(-0.022, 0.022);
+  // Set pieces, loops and booster pads stand on ground levelled for them.
+  const pads = pieces.map((p) => ({ x: p.x, y: p.y, r: p.kind === "tower" ? p.r + 3 : p.kind === "windmill" ? 7 : Math.hypot(p.W / 2, p.D / 2) + 1 }));
+  for (const l of loops) pads.push({ x: l.x, y: l.y, r: l.E + 3 });
+  for (const b of boosts) pads.push({ x: b.x, y: b.y, r: 5 });
+  return { seed, typed: true, type, typeName, par, L: P.len, yards: Math.round(P.len), line: pts, guide: P, hw, fair, green, cup, bounds, ponds, bunkers,
+    obstacles, wind, weather, season, wet: WEATHER[weather].wet, path, waves, greenTilt, creek, bridge: null, bridges, ramp, isle, pieces, loops, boosts, pads };
 }
 
 // Heights are stored on a grid. The ground mesh and the physics read the same grid.
@@ -240,25 +621,29 @@ function buildHeights(H) {
   const raw = (x, y) => {
     let h = 0;
     for (const w of H.waves) h += w.amp * Math.sin(w.kx * x + w.ky * y + w.ph);
-    return h * lerp(0.4, 1.25, smooth(H.hw * 0.5, H.hw + 50, distToLine(H.line, x, y))) + H.ramp * (y - H.L / 2); // gentler on the fairway
+    return h * lerp(0.4, 1.25, smooth(H.hw * 0.5, H.hw + 50, fairD(H, x, y))) + H.ramp * (y - H.L / 2); // gentler on the fairway
   };
   const teeH = raw(0, 0) + 1.2, greenH = raw(H.green.x, H.green.y) + 1;
   for (const p of H.ponds) p.level = raw(p.x, p.y) - 1.2;
+  for (const q of H.bridges) q.level = q.over.level + q.rise;
+  for (const p of H.pads) p.level = raw(p.x, p.y);
   const g = H.grid = new Float32Array(nx * ny);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const x = ext.minX + i * CELL, y = ext.minY + j * CELL;
     let h = raw(x, y);
     h = lerp(h, teeH, smooth(24, 9, dist(x, y, 0, 0)));
+    for (const p of H.pads) h = lerp(h, p.level, smooth(p.r + 8, p.r, dist(x, y, p.x, p.y))); // level ground under set pieces
     for (const p of H.ponds) {
       const m = ellM(p, x, y);
       h = lerp(h, p.level, smooth(2.1, 1.2, m)) - 2.4 * smooth(1.05, 0.72, m);
     }
-    if (H.bridge) { // a strip of land across the creek
-      const q = H.bridge, dx = x - q.x, dy = y - q.y, along = Math.abs(dx * q.tx + dy * q.ty), side = Math.abs(-dx * q.ty + dy * q.tx);
-      h = lerp(h, H.creek.level + 0.5, smooth(q.w + 4, q.w + 0.5, side) * smooth(q.half + 9, q.half + 1, along));
+    for (const q of H.bridges) { // a strip of land across the water
+      const dx = x - q.x, dy = y - q.y, along = Math.abs(dx * q.tx + dy * q.ty), side = Math.abs(-dx * q.ty + dy * q.tx);
+      h = lerp(h, q.level, smooth(q.w + 4, q.w + 0.5, side) * smooth(q.half + 9, q.half + 1, along));
     }
-    const gd = dist(x, y, H.green.x, H.green.y) / H.green.r;
-    h = lerp(h, greenH + H.greenTilt.x * (x - H.green.x) + H.greenTilt.y * (y - H.green.y), smooth(1.7, 1.05, gd));
+    const gd = dist(x, y, H.green.x, H.green.y) / H.green.r, greenAt = greenH + H.greenTilt.x * (x - H.green.x) + H.greenTilt.y * (y - H.green.y);
+    if (H.isle) h = lerp(h, greenAt, smooth(H.isle.r + 1.5, H.isle.r - 0.5, dist(x, y, H.isle.x, H.isle.y))); // an island green stands up out of its lake
+    else h = lerp(h, greenAt, smooth(1.7, 1.05, gd));
     for (const e of H.bunkers) {
       const m = ellM(e, x, y);
       h += 0.45 * smooth(1.6, 1.15, m) * smooth(0.85, 1.15, m) - 1.1 * smooth(1.0, 0.5, m); // raised lip, sunken sand
@@ -277,21 +662,158 @@ function slopeAt(H, x, y) {
 }
 
 function onBridge(H, x, y, pad = 0) {
-  const q = H.bridge;
-  if (!q) return false;
-  const dx = x - q.x, dy = y - q.y;
-  return Math.abs(dx * q.tx + dy * q.ty) < q.half + pad && Math.abs(-dx * q.ty + dy * q.tx) < q.w;
+  for (const q of H.bridges) {
+    const dx = x - q.x, dy = y - q.y;
+    if (Math.abs(dx * q.tx + dy * q.ty) < q.half + pad && Math.abs(-dx * q.ty + dy * q.tx) < q.w) return true;
+  }
+  return false;
 }
 function terrainAt(H, x, y) {
   const b = H.bounds;
   if (x < b.minX || x > b.maxX || y < b.minY || y > b.maxY) return "ob";
   if (onBridge(H, x, y)) return "path";
-  if (H.ponds.some((e) => inEllipse(e, x, y))) return "water";
+  if (H.ponds.some((e) => inWater(e, x, y))) return "water";
   if (dist(x, y, H.green.x, H.green.y) < H.green.r) return "green";
   if (H.bunkers.some((e) => inEllipse(e, x, y))) return "sand";
   if (H.path && distToLine(H.path, x, y) < 1.5) return "path";
-  if (dist(x, y, 0, 0) < 9 || distToLine(H.line, x, y) < H.hw) return "fairway";
+  if (dist(x, y, 0, 0) < 9 || fairD(H, x, y) < H.hw || (H.isle && dist(x, y, H.isle.x, H.isle.y) < H.isle.r)) return "fairway";
   return "rough";
+}
+
+// ───────────────────────── Set pieces: what the ball and the cart run into ─────────────────────────
+// A set piece is made of solids: upright cylinders (round) and boxes, standing on the ground at z0 and reaching up to z1.
+// A ball in the air bounces off their sides and hops off their tops; a rolling ball bounces off; the cart bumps into them.
+// A solid with a bottom (zb) is an arch or a roof, and anything lower than that passes under it.
+function finishPieces(H) {
+  H.solids = []; H.blades = []; H.corridors = [];
+  for (const p of H.pieces) {
+    const z0 = (p.z0 = heightAt(H, p.x, p.y)), ux = p.ux ?? 1, uy = p.uy ?? 0;
+    const add = (s) => H.solids.push({ ball: true, cart: true, zb: -Infinity, z0, piece: p, ...s });
+    // a box in the piece's own frame: a along its length (ux, uy), c across it
+    const box = (a, c, hl, hw, top, bottom) => add({ x: p.x + ux * a - uy * c, y: p.y + uy * a + ux * c, ax: ux, ay: uy, hl, hw, z1: z0 + top, zb: bottom == null ? -Infinity : z0 + bottom });
+    if (p.kind === "tower") add({ round: true, x: p.x, y: p.y, r: p.r, z1: z0 + p.h + p.r });
+    else if (p.kind === "windmill") {
+      add({ round: true, x: p.x, y: p.y, r: p.r, z1: z0 + p.h * 0.5, door: { ux, uy, w: 1.3, h: 3.2 } }); // a ball can roll in its front door and out the back
+      add({ round: true, x: p.x, y: p.y, r: p.r * 0.8, zb: z0 + p.h * 0.5, z1: z0 + p.h + 4.6 }); // the body narrows toward the cap
+      H.corridors.push({ x: p.x, y: p.y, ux, uy, hl: p.r + 0.6, hw: 1.3 });
+      const hub = p.r * 0.72 + 1.3; // the sails turn just in front of the cap
+      // each sail runs out along its arm and hangs to one side of it, from lo to hi (ball's size included)
+      H.blades.push({ x: p.x + ux * hub, y: p.y + uy * hub, z: z0 + p.h - 1.5, nx: ux, ny: uy, R: 9.5, lo: -0.7, hi: 2.5, spin: p.spin, phase: p.phase });
+    } else if (p.kind === "castle") {
+      const { W, D, T, G, wallH, gateH, tr } = p, seg = (W / 2 - G / 2) / 2;
+      for (const a of [-D / 2, D / 2]) { // front and back walls, each with a gate through the middle
+        box(a, -(G / 2 + seg), T / 2, seg, wallH); box(a, G / 2 + seg, T / 2, seg, wallH);
+        box(a, 0, T / 2, G / 2, wallH, gateH);
+      }
+      for (const c of [-W / 2, W / 2]) box(0, c, D / 2, T / 2, wallH);
+      for (const a of [-D / 2, D / 2]) for (const c of [-W / 2, W / 2]) add({ round: true, x: p.x + ux * a - uy * c, y: p.y + uy * a + ux * c, r: tr, z1: z0 + wallH + 4.5 });
+    } else if (p.kind === "tunnel") {
+      const { W, D, Cw, Hh, roof } = p, side = (W / 2 - Cw / 2) / 2;
+      box(0, -(Cw / 2 + side), D / 2, side, Hh); box(0, Cw / 2 + side, D / 2, side, Hh);
+      box(0, 0, D / 2, Cw / 2, Hh, roof);
+      H.corridors.push({ x: p.x, y: p.y, ux, uy, hl: D / 2, hw: Cw / 2 });
+    }
+  }
+  for (const l of H.loops) l.z0 = heightAt(H, l.x, l.y);
+  for (const b of H.boosts) b.z0 = heightAt(H, b.x, b.y);
+}
+// Where a circle at (x, y) overlaps a solid's footprint: the way out, and how far. null when it is clear.
+function solidHit(s, x, y, pad) {
+  if (s.round) {
+    const d = dist(x, y, s.x, s.y), m = s.r + pad;
+    return d >= m ? null : { nx: (x - s.x) / (d || 1), ny: (y - s.y) / (d || 1), depth: m - d };
+  }
+  const dx = x - s.x, dy = y - s.y, a = dx * s.ax + dy * s.ay, c = -dx * s.ay + dy * s.ax;
+  const pa = s.hl + pad - Math.abs(a), pc = s.hw + pad - Math.abs(c);
+  if (pa <= 0 || pc <= 0) return null;
+  const sa = a < 0 ? -1 : 1, sc = c < 0 ? -1 : 1;
+  return pa < pc ? { nx: s.ax * sa, ny: s.ay * sa, depth: pa } : { nx: -s.ay * sc, ny: s.ax * sc, depth: pc };
+}
+const throughDoor = (s, x, y) => s.door && Math.abs(-(x - s.x) * s.door.uy + (y - s.y) * s.door.ux) < s.door.w;
+// A ball in the air that has just moved from (px, py, pz). Returns the solid it hit, if any.
+function airSolids(b, px, py, pz) {
+  let hit = null;
+  for (const s of H.solids) {
+    if (b.z > s.z1 || b.z < s.zb || (s.door && b.z < s.z0 + s.door.h && throughDoor(s, b.x, b.y))) continue;
+    const o = solidHit(s, b.x, b.y, 0.4);
+    if (!o) continue;
+    if (pz >= s.z1 - 0.05) { // came down on top: it hops off toward the nearest edge
+      const sp = Math.max(6, Math.hypot(b.vx, b.vy) * 0.5);
+      b.z = s.z1 + 0.05; b.vx = o.nx * sp; b.vy = o.ny * sp; b.vz = Math.max(5, Math.abs(b.vz) * 0.4);
+    } else if (pz <= s.zb + 0.05) { b.z = s.zb - 0.05; b.vz = -Math.abs(b.vz) * 0.3; b.vx *= 0.7; b.vy *= 0.7; } // the underside of an arch
+    else { // the side of a wall or tower: it bounces back off
+      b.x += o.nx * o.depth; b.y += o.ny * o.depth;
+      const vn = b.vx * o.nx + b.vy * o.ny;
+      if (vn < 0) { b.vx = (b.vx - 2 * vn * o.nx) * 0.45; b.vy = (b.vy - 2 * vn * o.ny) * 0.45; b.vz = Math.min(b.vz, 3); }
+    }
+    hit = s;
+  }
+  return hit;
+}
+function rollSolids(b) {
+  for (const s of H.solids) {
+    if (s.zb - s.z0 > 1 || throughDoor(s, b.x, b.y)) continue; // roofs and arches are above a rolling ball
+    const o = solidHit(s, b.x, b.y, 0.5);
+    if (!o) continue;
+    b.x += o.nx * o.depth; b.y += o.ny * o.depth;
+    const dot = b.vx * o.nx + b.vy * o.ny;
+    if (dot < 0) { b.vx = (b.vx - 2 * dot * o.nx) * 0.35; b.vy = (b.vy - 2 * dot * o.ny) * 0.35; }
+  }
+  for (const k of H.corridors) { // a ball never stops inside a tunnel or a windmill: it rolls on out the other end
+    if (!inRect(k, b.x, b.y)) continue;
+    const along = b.vx * k.ux + b.vy * k.uy;
+    if (Math.hypot(b.vx, b.vy) < 6) { const d = along < 0 ? -1 : 1; b.vx = k.ux * 6 * d; b.vy = k.uy * 6 * d; }
+  }
+}
+// Windmill sails. They turn with the clock, so everyone playing at the same moment sees them in the same place.
+const bladeAngle = (w) => w.phase + (Date.now() / 1000) * w.spin;
+function bladeHit(b, px, py, pz) { // did a ball in the air cross the sails' circle where a sail was? Then it is swatted back
+  for (const w of H.blades) {
+    const d0 = (px - w.x) * w.nx + (py - w.y) * w.ny, d1 = (b.x - w.x) * w.nx + (b.y - w.y) * w.ny;
+    if (d0 > 0 === d1 > 0) continue;
+    const k = d0 / (d0 - d1), cx = px + (b.x - px) * k, cy = py + (b.y - py) * k, cz = pz + (b.z - pz) * k;
+    const u = -(cx - w.x) * w.ny + (cy - w.y) * w.nx, v = cz - w.z, rho = Math.hypot(u, v);
+    if (rho > w.R + 0.4) continue;
+    let hit = rho < 1.6;
+    for (let i = 0, al = Math.atan2(v, u) - bladeAngle(w); i < 4 && !hit; i++) {
+      const da = al - (i * Math.PI) / 2, side = Math.sin(da) * rho;
+      hit = Math.cos(da) > 0 && side > w.lo && side < w.hi && rho > 1.2;
+    }
+    if (!hit) continue;
+    const back = d0 > 0 ? 1 : -1, vn = b.vx * w.nx + b.vy * w.ny;
+    b.x = cx + w.nx * back * 0.6; b.y = cy + w.ny * back * 0.6; b.z = cz;
+    b.vx = (b.vx - 2 * vn * w.nx) * 0.3; b.vy = (b.vy - 2 * vn * w.ny) * 0.3; b.vz = Math.min(b.vz, 0) - 4;
+    return w;
+  }
+  return null;
+}
+// The loop-the-loop: an orange track that runs straight for E, goes once round a loop of radius rho (shifting sig sideways
+// so it clears itself), then runs straight again. u is the distance along the track.
+const LOOP_DECK = 0.35;
+const loopLen = (L) => 2 * L.E + 2 * Math.PI * L.rho;
+function loopAt(L, u) { // a: along the loop's line, s: across it, z: height above the start, ang: how far round
+  const P = 2 * Math.PI * L.rho;
+  if (u <= L.E) return { a: u - L.E, s: 0, z: 0, ang: 0 };
+  if (u >= L.E + P) return { a: u - L.E - P, s: L.sig, z: 0, ang: 0 };
+  const f = (u - L.E) / L.rho;
+  return { a: L.rho * Math.sin(f), s: (L.sig * f) / (Math.PI * 2), z: L.rho * (1 - Math.cos(f)), ang: f };
+}
+// Where the cart is on the map while it rides the track. In the loop it only slides across, so a replay can tell from
+// a recorded position alone how far round the loop the cart was.
+function loopGround(L, u) {
+  const q = loopAt(L, u), a = q.ang ? 0 : q.a;
+  return { x: L.x + L.ux * a + L.sx * q.s, y: L.y + L.uy * a + L.sy * q.s };
+}
+function onLoop(H, x, y, heading) { // the reverse: is a cart at (x, y) on a loop's track, and how far along?
+  for (const L of H.loops) {
+    const dx = x - L.x, dy = y - L.y, a = dx * L.ux + dy * L.uy, s = dx * L.sx + dy * L.sy, head = Math.cos(heading) * L.ux + Math.sin(heading) * L.uy;
+    const dir = head < 0 ? -1 : 1;
+    if (Math.abs(a) < 0.4 && s > 0.05 && s < L.sig - 0.05) return { L, u: L.E + ((Math.PI * 2 * s) / L.sig) * L.rho, dir };
+    if (Math.abs(head) < 0.7) continue;
+    if (a >= -L.E && a <= 0.4 && Math.abs(s) < 0.4) return { L, u: a + L.E, dir };
+    if (a <= L.E && a >= -0.4 && Math.abs(s - L.sig) < 0.4) return { L, u: L.E + 2 * Math.PI * L.rho + a, dir };
+  }
+  return null;
 }
 
 // ───────────────────────── Leaderboard (local stub) ─────────────────────────
@@ -388,7 +910,7 @@ const Replays = {
     const t = this.now(), m = G.mode === "flight" ? 1 : G.mode === "drive" ? 2 : G.mode === "done" ? 3 : 0;
     if (m !== r.mode) { r.m.push(t, m); r.mode = m; }
     else if (t < r.next) return;
-    r.next = t + (m === 1 ? 8 : 20);
+    r.next = t + (m === 1 ? 8 : G.cart.loop ? 4 : 20); // a cart on a loop is kept closely, so a replay rides the loop smoothly
     const q = (v) => Math.round(v * 10);
     this.key(r.b, t, r.prev, q(G.ball.x), q(G.ball.y), q(G.ball.z));
     this.key(r.c, t, r.prev, q(G.cart.x), q(G.cart.y), Math.round(G.cart.a * 100));
@@ -480,7 +1002,7 @@ function resize() {
 window.addEventListener("resize", resize);
 resize();
 
-const CIRCLE = new THREE.CircleGeometry(1, 40);
+const CIRCLE = new THREE.CircleGeometry(1, 40), CIRCLE_FINE = new THREE.CircleGeometry(1, 160);
 const PLANE = new THREE.PlaneGeometry(1, 1);
 const CYL = new THREE.CylinderGeometry(1, 1, 1, 12);
 const TRUNK = new THREE.CylinderGeometry(0.65, 1, 1, 8);
@@ -678,11 +1200,12 @@ function paintCourse(H, trees) {
   c.strokeRect(X(b.minX), Y(b.maxY), (b.maxX - b.minX) * s, (b.maxY - b.minY) * s);
 
   c.lineCap = c.lineJoin = "round";
+  const fairs = H.fair || [{ line: H.line, hw: H.hw }];
   c.strokeStyle = c.fillStyle = "#53983f"; // first cut around the fairway
-  poly(c, H.line); c.lineWidth = (H.hw * 2 + 5) * s; c.stroke();
+  for (const f of fairs) { poly(c, f.line); c.lineWidth = (f.hw * 2 + 5) * s; c.stroke(); }
   circ(c, 0, 0, Math.max(9, H.hw) + 2.5); c.fill();
   striped((k) => {
-    poly(k, H.line); k.lineWidth = H.hw * 2 * s; k.stroke();
+    for (const f of fairs) { poly(k, f.line); k.lineWidth = f.hw * 2 * s; k.stroke(); }
     k.beginPath(); k.arc(X(0), Y(0), Math.max(9, H.hw) * s, 0, 7); k.fill();
   }, "#5cbc42", "rgba(255,255,255,0.07)", 4, 0.6);
   if (H.path) {
@@ -695,11 +1218,15 @@ function paintCourse(H, trees) {
     c.fillStyle = "#8c8259"; ell(c, p, 0.5); c.fill();
     c.fillStyle = "#1a4f6e"; ell(c, p, -0.6); c.fill();
   }
-  if (H.bridge) { // stone bridge over the creek
-    const q = H.bridge, corner = (a, l) => [q.x + q.tx * a - q.ty * l, q.y + q.ty * a + q.tx * l], hl = q.half + 3;
-    c.fillStyle = "#b9b3a2"; poly(c, [corner(-hl, -q.w), corner(hl, -q.w), corner(hl, q.w), corner(-hl, q.w)]); c.fill();
-    c.strokeStyle = "rgba(60,55,45,0.35)"; c.lineWidth = 0.18 * s;
-    for (let a = -hl; a <= hl; a += 1.2) { poly(c, [corner(a, -q.w), corner(a, q.w)]); c.stroke(); }
+  if (H.isle) { // the island's sandy shore and its ring of fairway
+    c.fillStyle = "#8c8259"; circ(c, H.isle.x, H.isle.y, H.isle.r + 1); c.fill();
+    c.fillStyle = "#5cbc42"; circ(c, H.isle.x, H.isle.y, H.isle.r - 0.3); c.fill();
+  }
+  for (const q of H.bridges) { // a stone bridge over a creek, or wooden planks
+    const corner = (a, l) => [q.x + q.tx * a - q.ty * l, q.y + q.ty * a + q.tx * l], hl = q.half + 3;
+    c.fillStyle = q.wood ? "#a8743f" : "#b9b3a2"; poly(c, [corner(-hl, -q.w), corner(hl, -q.w), corner(hl, q.w), corner(-hl, q.w)]); c.fill();
+    c.strokeStyle = q.wood ? "rgba(60,32,12,0.5)" : "rgba(60,55,45,0.35)"; c.lineWidth = 0.18 * s;
+    for (let a = -hl; a <= hl; a += q.wood ? 0.9 : 1.2) { poly(c, [corner(a, -q.w), corner(a, q.w)]); c.stroke(); }
   }
   c.fillStyle = "#6bb850"; circ(c, H.green.x, H.green.y, H.green.r + 2.4); c.fill(); // fringe
   striped((k) => { k.beginPath(); k.arc(X(H.green.x), Y(H.green.y), H.green.r * s, 0, 7); k.fill(); },
@@ -738,8 +1265,10 @@ function buildCourse(H) {
   if (course) {
     scene.remove(course);
     course.traverse((o) => { if (o.userData.own) { o.geometry.dispose(); o.material.map?.dispose(); o.material.dispose(); } });
+    for (const t of course.userData.trash) t.dispose();
   }
   course = new THREE.Group();
+  const trash = (course.userData.trash = []); // set piece materials and shapes made for this hole only
   const add = (m) => (course.add(m), m), hAt = (x, y) => heightAt(H, x, y);
   const { nx, ny, ext } = H, b = H.bounds, r = mulberry32(hashStr("trees:" + H.seed));
 
@@ -748,6 +1277,7 @@ function buildCourse(H) {
   for (let tries = 0; tries < 1500 && trees.length < (HI ? 330 : 190); tries++) {
     const x = ext.minX + 15 + r() * (ext.w - 30), y = ext.minY + 15 + r() * (ext.h - 30);
     if (x > b.minX - 6 && x < b.maxX + 6 && y > b.minY - 6 && y < b.maxY + 6) continue;
+    if (H.typed && H.ponds.some((q) => inEllipse(q, x, y, 5))) continue; // a creek can run on out into the woods
     const rad = 3 + r() * 4.5, pine = r() < 0.6;
     trees.push({ x, y, r: rad, pine, h: rad * (pine ? 3.4 : 2.7) });
   }
@@ -782,16 +1312,28 @@ function buildCourse(H) {
   add(ground);
 
   for (const p of H.ponds) {
-    const w = new THREE.Mesh(CIRCLE, waterMat);
+    const w = new THREE.Mesh(p.rx > 80 ? CIRCLE_FINE : CIRCLE, waterMat);
     w.position.set(p.x, p.y, p.level - 0.6); w.scale.set(p.rx + 1, p.ry + 1, 1); w.rotation.z = p.rot;
     add(w);
   }
-  if (H.bridge) { // low stone walls along the bridge
-    const q = H.bridge, wall = std("#a9a393", 0.95);
+  for (const q of H.bridges) {
+    if (!q.wood) { // low stone walls along the bridge
+      const wall = std("#a9a393", 0.95);
+      for (const side of [-1, 1]) {
+        const m = new THREE.Mesh(BOX, wall), x = q.x - q.ty * side * q.w, y = q.y + q.tx * side * q.w;
+        m.scale.set((q.half + 3) * 2, 0.7, 1.3); m.position.set(x, y, hAt(q.x, q.y) + 0.5); m.rotation.z = Math.atan2(q.ty, q.tx);
+        m.castShadow = m.receiveShadow = true; add(m);
+      }
+      continue;
+    }
+    // a wooden bridge with bright red railings
+    const g = new THREE.Group(), red = std("#d8392b", 0.55), len = (q.half + 1) * 2;
+    trash.push(red);
+    g.position.set(q.x, q.y, q.level); g.rotation.z = Math.atan2(q.ty, q.tx); add(g);
     for (const side of [-1, 1]) {
-      const m = new THREE.Mesh(BOX, wall), x = q.x - q.ty * side * q.w, y = q.y + q.tx * side * q.w;
-      m.scale.set((q.half + 3) * 2, 0.7, 1.3); m.position.set(x, y, hAt(q.x, q.y) + 0.5); m.rotation.z = Math.atan2(q.ty, q.tx);
-      m.castShadow = m.receiveShadow = true; add(m);
+      pm(g, BOX, red, 0, side * (q.w - 0.2), 1.75, len, 0.35, 0.35);
+      pm(g, BOX, red, 0, side * (q.w - 0.2), 0.9, len, 0.2, 0.2);
+      for (let a = -len / 2; a <= len / 2 + 0.01; a += len / Math.max(2, Math.round(len / 3.2))) pm(g, BOX, red, a, side * (q.w - 0.2), 0.9, 0.4, 0.4, 2.0);
     }
   }
 
@@ -838,7 +1380,7 @@ function buildCourse(H) {
   }
   for (let tries = 0, n = 0; tries < 600 && n < (HI ? 110 : 60); tries++) { // bushes in the rough
     const x = b.minX + r() * (b.maxX - b.minX), y = b.minY + r() * (b.maxY - b.minY), s2 = 1 + r() * 1.3;
-    if (terrainAt(H, x, y) !== "rough" || distToLine(H.line, x, y) < H.hw + 5) continue;
+    if (terrainAt(H, x, y) !== "rough" || fairD(H, x, y) < H.hw + 5) continue;
     batch.leaf.push([M(x, y, hAt(x, y) + s2 * 0.45, spin(), s2 * 1.3, s2 * 1.3, s2 * 0.8), tint("#2f6f2c", "#5c9a3a", r())]); n++;
   }
   const mats = { trunk: std("#ffffff", 0.95), cone: std("#ffffff", 0.9), leaf: std("#ffffff", 0.9) };
@@ -857,10 +1399,10 @@ function buildCourse(H) {
   for (let tries = 0; tries < 900 && tufts.length < (HI ? 5200 : 1800); tries++) {
     const cx = b.minX - 20 + r() * (b.maxX - b.minX + 40), cy = b.minY - 20 + r() * (b.maxY - b.minY + 40), spread = 4 + r() * 9;
     const inPlay = (x, y) => x > b.minX && x < b.maxX && y > b.minY && y < b.maxY;
-    if (inPlay(cx, cy) && (terrainAt(H, cx, cy) !== "rough" || distToLine(H.line, cx, cy) < H.hw + 14)) continue;
+    if (inPlay(cx, cy) && (terrainAt(H, cx, cy) !== "rough" || fairD(H, cx, cy) < H.hw + 14)) continue;
     for (let k = 0; k < 10 + r() * 18; k++) {
       const a = r() * 6.3, d = Math.sqrt(r()) * spread, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
-      if (inPlay(x, y) && terrainAt(H, x, y) !== "rough") continue;
+      if (inPlay(x, y) ? terrainAt(H, x, y) !== "rough" : H.typed && H.ponds.some((q) => inEllipse(q, x, y, 1))) continue;
       const w = 1.2 + r() * 1.2;
       tufts.push([M(x, y, hAt(x, y) - 0.1, spin(), w, w, 0.8 + r() * 1.0), tint("#8f9a5c", "#d9d6a0", r())]);
     }
@@ -868,7 +1410,7 @@ function buildCourse(H) {
   const blooms = [], petals = ["#ff5fa2", "#ffd23f", "#ffffff", "#ff8a3d", "#b47cff", "#5fc8ff"];
   for (let tries = 0; tries < 400 && blooms.length < (HI ? 1500 : 600); tries++) { // patches of wild flowers
     const cx = b.minX + r() * (b.maxX - b.minX), cy = b.minY + r() * (b.maxY - b.minY), spread = 3 + r() * 6, col = petals[Math.floor(r() * petals.length)];
-    if (terrainAt(H, cx, cy) !== "rough" || distToLine(H.line, cx, cy) < H.hw + 6) continue;
+    if (terrainAt(H, cx, cy) !== "rough" || fairD(H, cx, cy) < H.hw + 6) continue;
     for (let k = 0; k < 14 + r() * 22; k++) {
       const a = r() * 6.3, d = Math.sqrt(r()) * spread, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d;
       if (terrainAt(H, x, y) !== "rough") continue;
@@ -909,7 +1451,205 @@ function buildCourse(H) {
   };
   dress();
   if (!rockLook.geo) rockLook.waiting.push(dress);
+  buildPieces(H, add, trash);
   scene.add(course);
+}
+// ───────────────────────── Set pieces: how they look ─────────────────────────
+// Simple shapes in the same toy style as the cart and the golfers. Each piece has its own materials, so it can fade
+// when it stands between the camera and the ball.
+const UNIT = new Map(); // shared unit shapes: 1 tall, standing on z = 0
+const unitGeo = (key, make) => UNIT.get(key) || UNIT.set(key, make()).get(key);
+const ucyl = (top, sides) => unitGeo(`c${top}:${sides}`, () => new THREE.CylinderGeometry(top, 1, 1, sides).rotateX(Math.PI / 2).translate(0, 0, 0.5));
+const ucone = (sides) => unitGeo(`k${sides}`, () => new THREE.ConeGeometry(1, 1, sides).rotateX(Math.PI / 2).translate(0, 0, 0.5));
+const FLAG_TRI = new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0.55, 0, 0, -0.55, 2.1, 0, 0], 3));
+FLAG_TRI.computeVertexNormals();
+function pm(parent, geo, mat, x, y, z, sx = 1, sy = sx, sz = sx) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = m.receiveShadow = true; parent.add(m);
+  return m;
+}
+const PIECE_COLORS = { roofs: ["#d8452f", "#3b6fd8", "#8f55d6", "#2f9e57"], flags: ["#ffd23f", "#ffffff", "#ffd23f", "#ff8a1f"] };
+function buildPieces(H, add, trash) {
+  H.fades = []; H.anims = [];
+  const kit = (x, y, rad) => { // a group on the ground at (x, y), and a maker for its own fading materials
+    const f = { x, y, rad, mats: [], fade: 1 };
+    H.fades.push(f);
+    const mat = (color, rough = 0.8, extra = {}) => {
+      const m = new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0, flatShading: true, transparent: true, ...extra });
+      f.mats.push(m); trash.push(m);
+      return m;
+    };
+    return { mat, f };
+  };
+  const flag = (g, mat, x, y, z, seed) => { // a pole with a pennant that flaps in the wind
+    pm(g, ucyl(1, 5), mat("#e9e4da", 0.5), x, y, z - 0.4, 0.08, 0.08, 3.3);
+    const f = pm(g, FLAG_TRI, mat(PIECE_COLORS.flags[seed % 4], 0.7, { side: THREE.DoubleSide }), x, y, z + 2.5);
+    f.castShadow = false;
+    H.anims.push((t) => { f.rotation.z = H.wind.angle - g.rotation.z + Math.sin(t * 5 + seed) * 0.35; f.scale.x = 0.85 + Math.sin(t * 9 + seed) * 0.15; });
+  };
+  for (const p of H.pieces) {
+    const g = new THREE.Group();
+    g.position.set(p.x, p.y, p.z0 - 0.05); g.rotation.z = Math.atan2(p.uy ?? 0, p.ux ?? 1);
+    const { mat } = kit(p.x, p.y, p.kind === "tower" ? p.r + 2 : p.kind === "windmill" ? 9 : Math.hypot(p.W, p.D) / 2);
+    if (p.kind === "tower") {
+      const { r, h } = p, stone = mat("#ddd2bf", 0.95), band = mat("#b9ab94", 0.95), dark = mat("#2d2724", 0.9);
+      pm(g, ucyl(0.92, 12), stone, 0, 0, 0, r, r, h);
+      for (const k of [0, 0.36, 0.7]) { const rk = r * (1 - 0.08 * k) * 1.04; pm(g, ucyl(1, 12), band, 0, 0, h * k, rk, rk, 0.7); }
+      pm(g, ucyl(1, 12), band, 0, 0, h - 0.5, r * 1.02, r * 1.02, 0.8);
+      pm(g, ucone(12), mat(PIECE_COLORS.roofs[p.roof], 0.7), 0, 0, h + 0.2, r * 1.32, r * 1.32, r * 2.4); // pointed roof
+      flag(g, mat, 0, 0, h + 0.2 + r * 2.4, p.roof);
+      const face = Math.atan2(-p.y, -p.x); // the door looks back toward the tee
+      const at = (a, z, w, tall, depth, m) => { const rr = r * (1 - 0.08 * (z / h)); pm(g, BOX, m, Math.cos(a) * rr, Math.sin(a) * rr, z, depth, w, tall).rotation.z = a; };
+      at(face, 1.7, 2.4, 3.4, 0.7, mat("#6b4428", 0.85));
+      for (const [k, a] of [[0.3, 0.5], [0.55, -0.8], [0.8, 2.4], [0.62, 3.6]]) at(face + a, h * k, 0.9, 1.7, 0.5, dark);
+    } else if (p.kind === "windmill") {
+      const { r, h } = p, rt = r * 0.72, wall = mat("#f1e6cf", 0.9), red = mat("#d8402f", 0.6), stone = mat("#a99c86", 0.95);
+      const dark = mat("#2b2522", 0.9), wood = mat("#7a5232", 0.85), sail = mat("#fbf7ee", 0.7, { side: THREE.DoubleSide });
+      const radAt = (z) => lerp(r, rt, clamp01((z - 1.4) / (h - 1.4)));
+      pm(g, ucyl(1, 8), stone, 0, 0, 0, r * 1.08, r * 1.08, 1.4);                     // plinth
+      pm(g, ucyl(rt / r, 8), wall, 0, 0, 1.4, r, r, h - 1.4);                         // the tapering body
+      for (const k of [0.34, 0.64]) { const rk = radAt(h * k) * 1.04; pm(g, ucyl(1, 8), red, 0, 0, h * k, rk, rk, 0.5); }
+      pm(g, ucyl(1, 8), red, 0, 0, h - 0.4, rt * 1.12, rt * 1.12, 0.6);
+      pm(g, ucone(8), red, 0, 0, h + 0.2, rt * 1.2, rt * 1.2, 4.4);                   // cap
+      for (const s of [1, -1]) { // a door at the front and the back: a ball can roll right through
+        pm(g, BOX, dark, s * r * 1.03, 0, 1.6, 0.5, 2.5, 3.2);
+        pm(g, BOX, red, s * r * 1.07, 0, 3.35, 0.4, 3.1, 0.45);
+      }
+      for (const z of [h * 0.48, h * 0.78]) { pm(g, BOX, dark, radAt(z) * 0.98, 0, z, 0.5, 1.0, 1.4); pm(g, BOX, wall, radAt(z) * 1.0, 0, z, 0.3, 1.25, 0.18); }
+      const hubX = rt + 1.3, hub = new THREE.Group();
+      hub.position.set(hubX, 0, h - 1.5); g.add(hub);
+      pm(g, BOX, wood, (rt + hubX) / 2, 0, h - 1.5, hubX - rt + 0.6, 0.55, 0.55);      // axle
+      pm(hub, SPHERE, red, 0.2, 0, 0, 0.8);
+      const spin = new THREE.Group(), w = H.blades.find((b) => dist(b.x, b.y, p.x + p.ux * hubX, p.y + p.uy * hubX) < 0.5);
+      hub.add(spin);
+      for (let i = 0; i < 4; i++) { // four sails: a wooden arm, a cloth hanging to one side, and cross bars
+        const arm = new THREE.Group();
+        arm.rotation.x = (i * Math.PI) / 2; spin.add(arm);
+        pm(arm, BOX, wood, 0.15, 4.75, 0, 0.3, 9.5, 0.45);
+        pm(arm, BOX, sail, 0.22, 5.7, 1.05, 0.08, 7.0, 1.9);
+        for (const y of [2.3, 4.6, 6.9, 9.1]) pm(arm, BOX, red, 0.3, y, 1.05, 0.1, 0.22, 2.1);
+        pm(arm, BOX, red, 0.3, 5.7, 2.0, 0.1, 7.0, 0.2);
+      }
+      if (w) H.anims.push(() => { spin.rotation.x = bladeAngle(w); });
+    } else if (p.kind === "castle") {
+      const { W, D, T, G, wallH, gateH, tr } = p, seg = (W / 2 - G / 2) / 2;
+      const stone = mat("#d8cdb6", 0.95), base = mat("#b6a88f", 0.95), dark = mat("#2b2522", 0.9), banner = mat("#c8322a", 0.8), gold = mat("#ffd23f", 0.6);
+      for (const a of [-D / 2, D / 2]) {
+        for (const s of [-1, 1]) pm(g, BOX, stone, a, s * (G / 2 + seg), wallH / 2, T, seg * 2, wallH);
+        pm(g, BOX, stone, a, 0, (gateH + wallH) / 2, T, G, wallH - gateH);              // over the gate
+        for (let k = -3; k <= 3; k++) pm(g, BOX, dark, a, (k * G) / 7.5, gateH - 0.55, 0.25, 0.2, 1.1); // the raised portcullis
+        for (const s of [-1, 1]) pm(g, BOX, base, a, s * (G / 2 + 0.5), gateH / 2, T + 0.3, 1.0, gateH); // gate posts
+      }
+      for (const s of [-1, 1]) pm(g, BOX, stone, 0, (s * W) / 2, wallH / 2, D, T, wallH);
+      // battlements along the top of every wall, as one batch
+      const spots = [];
+      for (const a of [-D / 2, D / 2]) for (let c = -W / 2 + tr + 1; c <= W / 2 - tr - 1; c += 2.2) spots.push([a, c, T * 0.9, 1.1]);
+      for (const c of [-W / 2, W / 2]) for (let a = -D / 2 + tr + 1; a <= D / 2 - tr - 1; a += 2.2) spots.push([a, c, 1.1, T * 0.9]);
+      const merlons = new THREE.InstancedMesh(BOX, stone, spots.length);
+      spots.forEach(([a, c, sx, sy], i) => merlons.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(a, c, wallH + 0.55), Q_ID, new THREE.Vector3(sx, sy, 1.1))));
+      merlons.castShadow = merlons.receiveShadow = true; g.add(merlons);
+      let i = 0;
+      for (const a of [-D / 2, D / 2]) for (const c of [-W / 2, W / 2]) { // round towers at the corners, with pointed roofs
+        pm(g, ucyl(0.94, 10), stone, a, c, 0, tr, tr, wallH + 4.5);
+        pm(g, ucyl(1, 10), base, a, c, wallH + 3.9, tr * 1.08, tr * 1.08, 0.6);
+        pm(g, ucone(10), mat(PIECE_COLORS.roofs[i % 2], 0.7), a, c, wallH + 4.5, tr * 1.3, tr * 1.3, tr * 2.6);
+        if (i % 3 === 0) flag(g, mat, a, c, wallH + 4.5 + tr * 2.6, i);
+        i++;
+      }
+      for (const s of [-1, 1]) for (const a of [-D / 2, D / 2]) { // banners either side of each gate
+        const o = a < 0 ? -1 : 1;
+        pm(g, BOX, banner, a + o * (T / 2 + 0.08), s * (G / 2 + 2.6), wallH - 2.1, 0.12, 1.7, 3.2);
+        pm(g, BOX, gold, a + o * (T / 2 + 0.12), s * (G / 2 + 2.6), wallH - 1.4, 0.1, 0.6, 0.6);
+      }
+    } else if (p.kind === "tunnel") {
+      const { W, D, Cw, Hh, roof } = p, side = W / 2 - Cw / 2;
+      const grass = mat("#5aa848", 0.95), stone = mat("#b8ad98", 0.95), dark = mat("#1f1c1a", 1), moss = mat("#3f8a35", 0.95);
+      for (const s of [-1, 1]) { // the hill either side of the tunnel
+        const hill = new RoundedBoxGeometry(D, side, Hh + 2, 4, Math.min(3.6, side / 2.2));
+        trash.push(hill);
+        pm(g, hill, grass, 0, s * (Cw / 2 + side / 2), Hh / 2 - 1);
+      }
+      const top = new RoundedBoxGeometry(D, Cw + 3, Hh - roof + 1, 3, 0.9);
+      trash.push(top);
+      pm(g, top, grass, 0, 0, (roof + Hh) / 2 - 0.5);                                   // over the tunnel
+      for (const s of [-1, 1]) pm(g, BOX, dark, 0, s * (Cw / 2 - 0.15), roof / 2, D - 0.3, 0.3, roof); // dark inside
+      pm(g, BOX, dark, 0, 0, roof - 0.15, D - 0.3, Cw, 0.3);
+      for (const a of [-D / 2, D / 2]) { // a stone mouth at each end
+        for (const s of [-1, 1]) pm(g, BOX, stone, a, s * (Cw / 2 + 0.6), roof / 2, 1.5, 1.4, roof);
+        pm(g, BOX, stone, a, 0, roof + 0.6, 1.5, Cw + 2.6, 1.4);
+        pm(g, BOX, mat("#cfc6b2", 0.95), a, 0, roof + 0.9, 1.7, 1.3, 2.0);
+      }
+      const rr = mulberry32(hashStr("tunnel:" + H.seed));
+      for (let k = 0; k < 7; k++) { // bushes on the hilltop
+        const s = rr() < 0.5 ? -1 : 1, x = (rr() - 0.5) * (D - 5), y = s * (Cw / 2 + 2 + rr() * (side - 4)), z = Hh - 0.4, k2 = 1.4 + rr() * 1.4;
+        pm(g, LEAF, moss, x, y, z, k2, k2, k2 * 0.7);
+      }
+    }
+    add(g);
+  }
+  for (const L of H.loops) buildLoop(H, L, add, trash, kit);
+  for (const p of H.boosts) { // Hot Wheels style booster: a pad with arrows, between two spinning tyres
+    const g = new THREE.Group(), z0 = p.z0;
+    g.position.set(p.x, p.y, z0); g.rotation.z = Math.atan2(p.uy, p.ux);
+    const padGeo = new RoundedBoxGeometry(p.hl * 2, p.hw * 2, 0.3, 1, 0.12), padMat = std("#2b2f36", 0.6), housing = std("#e8352b", 0.5);
+    trash.push(padGeo, padMat, housing);
+    pm(g, padGeo, padMat, 0, 0, 0.1).castShadow = false;
+    const arrows = [];
+    for (let k = 0; k < 3; k++) { // three chevrons that light up in turn
+      const m = basic("#ffd21f"); trash.push(m); arrows.push(m);
+      for (const s of [-1, 1]) { const bar = pm(g, BOX, m, -1.9 + k * 1.9 - 0.35, s * 0.62, 0.3, 0.4, 1.5, 0.08); bar.rotation.z = s * 0.75; bar.castShadow = false; }
+    }
+    const tyres = [-1, 1].map((s) => {
+      const w = makeWheel(g, 0, s * (p.hw + 1.25), 0.4, 1.05, "#ffd21f");
+      w.holder.rotation.x = Math.PI / 2;
+      pm(g, BOX, housing, 0, s * (p.hw + 2.6), 0.75, 2.6, 0.7, 1.5);                     // the housing behind each tyre
+      return w;
+    });
+    H.anims.push((t) => {
+      arrows.forEach((m, k) => m.color.set(Math.floor(t * 6) % 3 === k ? "#fff6b0" : "#e0a400"));
+      tyres.forEach((w, k) => { w.spin.rotation.y = t * 18 * (k ? -1 : 1); });
+    });
+    add(g);
+  }
+}
+// The loop's orange track, swept along its length with a U-shaped cross section, on blue legs.
+function buildLoop(H, L, add, trash, kit) {
+  const { mat } = kit(L.x, L.y, L.rho + 4), total = loopLen(L), n = Math.ceil(total / 0.5), W = 2.4, rail = 0.75, T = 0.3;
+  const prof = [[-W - 0.3, rail], [-W, rail], [-W, 0], [-0.25, 0], [0.25, 0], [W, 0], [W, rail], [W + 0.3, rail], [W + 0.3, -T], [-W - 0.3, -T]];
+  const C = { rail: new THREE.Color("#d9500b"), side: new THREE.Color("#ff7a1f"), deck: new THREE.Color("#ff6a13"), mid: new THREE.Color("#ffe14d"), under: new THREE.Color("#b84308") };
+  const edge = ["rail", "side", "deck", "mid", "deck", "side", "rail", "under", "under", "under"];
+  const ring = (u) => {
+    const q = loopAt(L, u), ca = Math.cos(q.ang), sa = Math.sin(q.ang);
+    const cx = L.x + L.ux * q.a + L.sx * q.s, cy = L.y + L.uy * q.a + L.sy * q.s, cz = L.z0 + LOOP_DECK + q.z;
+    return prof.map(([c, nn]) => [cx + L.sx * c - L.ux * sa * nn, cy + L.sy * c - L.uy * sa * nn, cz + ca * nn]);
+  };
+  const pos = [], col = [];
+  let prev = ring(0);
+  for (let i = 1; i <= n; i++) {
+    const next = ring((i / n) * total);
+    for (let k = 0; k < prof.length; k++) {
+      const k2 = (k + 1) % prof.length, a = prev[k], b = prev[k2], c = next[k2], d = next[k];
+      pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+      const cc = edge[k] === "mid" && i % 6 >= 3 ? C.deck : C[edge[k]]; // a dashed yellow line down the middle
+      for (let v = 0; v < 6; v++) col.push(cc.r, cc.g, cc.b);
+    }
+    prev = next;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  geo.computeVertexNormals(); trash.push(geo);
+  const track = new THREE.Mesh(geo, mat("#ffffff", 0.45, { vertexColors: true, side: THREE.DoubleSide }));
+  track.castShadow = track.receiveShadow = true; add(track);
+  const blue = mat("#2f6cff", 0.5), g = new THREE.Group();
+  g.position.set(L.x, L.y, 0); g.rotation.z = Math.atan2(L.uy, L.ux);
+  const left = L.sx * -L.uy + L.sy * L.ux; // 1 when the loop shifts to the track's left, -1 to its right
+  const leg = (a, s, top) => { const z = heightAt(H, L.x + L.ux * a + L.sx * s, L.y + L.uy * a + L.sy * s) - 2; pm(g, ucyl(1, 8), blue, a, s * left, z, 0.35, 0.35, top - z); };
+  // legs under the ends of the track and up the sides of the loop
+  for (const [a, s] of [[-2, 0], [2, L.sig], [-L.E + 2, 0], [L.E - 2, L.sig]]) leg(a, s, L.z0 + LOOP_DECK - T);
+  leg(L.rho + T + 0.4, L.sig / 4, L.z0 + LOOP_DECK + L.rho);
+  leg(-L.rho - T - 0.4, (3 * L.sig) / 4, L.z0 + LOOP_DECK + L.rho);
+  add(g);
 }
 function showTree(o, shown) {
   if (o.shown === shown) return;
@@ -1167,7 +1907,7 @@ function animate(dt, now) {
   driver.torso.rotation.set(anim.steer * speed * 0.16, 0.04 - anim.acc * 0.1, 0);
   driver.head.rotation.set(0, 0, anim.steer * 0.55);
   driver.rig.rotation.set(-anim.steer * 0.35, -1.0, 0);
-  if (speed > 0.55 && Math.random() < dt * 9) burst(c.x - Math.cos(c.a) * 2.4, c.y - Math.sin(c.a) * 2.4, heightAt(H, c.x, c.y), BITS[terrainAt(H, c.x, c.y)] || BITS.rough, 1, 4);
+  if (speed > 0.55 && !c.loop && Math.random() < dt * 9) burst(c.x - Math.cos(c.a) * 2.4, c.y - Math.sin(c.a) * 2.4, heightAt(H, c.x, c.y), BITS[terrainAt(H, c.x, c.y)] || BITS.rough, 1, 4);
 
   // Mower: shakes, puffs smoke, throws cuttings, and the greenkeeper waves when you come close.
   const o = H.mower;
@@ -1232,14 +1972,19 @@ function loadHole(seed) {
   applyWeather(WEATHER[H.weather]);
   Object.assign(G.ball, { x: 0, y: 0, z: heightAt(H, 0, 0), vx: 0, vy: 0, vz: 0, air: false });
   G.last = { x: 0, y: 0 }; G.golfer = { x: 0, y: 0 };
-  Object.assign(G.cart, { x: -7, y: -4, a: Math.PI / 2, v: 0 });
+  Object.assign(G.cart, { x: -7, y: -4, a: Math.PI / 2, v: 0, loop: null, lift: 0, boost: 0, pad: null });
   G.strokes = 0; G.penalties = 0; G.aim = null; G.stick = null; G.preview = null;
   H.mower = H.obstacles.find((o) => o.kind === "mower") || null;
   cam.rot = aimAngle(); cam.snap = true;
   $("windMph").textContent = H.wind.mph;
 }
 function aimAngle() {
-  const dx = H.cup.x - G.ball.x, dy = H.cup.y - G.ball.y;
+  let tx = H.cup.x, ty = H.cup.y;
+  if (H.guide && dist(G.ball.x, G.ball.y, tx, ty) > 170) { // far out on a bending hole: face down the fairway, not at the flag
+    const p = H.guide.at(H.guide.near(G.ball.x, G.ball.y) + 135);
+    tx = p.x; ty = p.y;
+  }
+  const dx = tx - G.ball.x, dy = ty - G.ball.y;
   return Math.hypot(dx, dy) > 3 ? Math.atan2(dy, dx) - Math.PI / 2 : cam.rot;
 }
 const onGreen = () => terrainAt(H, G.ball.x, G.ball.y) === "green";
@@ -1281,8 +2026,10 @@ function launch(b, dx, dy, p) {
   return plan;
 }
 // Move a ball forward by dt. Returns "water", "ob", "holed", "stopped" or null while it is still moving.
+// The aim preview passes no wind, and it does not know where the windmill's sails will be either: timing them is up to you.
 function stepPhysics(b, dt, wind) {
   if (b.air) {
+    const px = b.x, py = b.y, pz = b.z;
     if (wind) {
       b.vx += Math.cos(wind.angle) * wind.mph * TUNE.windPush * dt;
       b.vy += Math.sin(wind.angle) * wind.mph * TUNE.windPush * dt;
@@ -1298,6 +2045,8 @@ function stepPhysics(b, dt, wind) {
         b.vx *= 0.15; b.vy *= 0.15; b.vz = Math.min(b.vz, 0); b.hitTree = true;
       }
     }
+    if (wind && H.blades.length && bladeHit(b, px, py, pz)) b.swat = true; // the sails turn in front of the body, so they come first
+    else if (H.solids.length) { const s = airSolids(b, px, py, pz); if (s) b.bonk = s.piece; }
     const gh = heightAt(H, b.x, b.y);
     if (b.z > gh) return null;
     const lie = terrainAt(H, b.x, b.y);
@@ -1333,6 +2082,7 @@ function stepPhysics(b, dt, wind) {
         if (dot < 0) { b.vx = (b.vx - 2 * dot * nx) * 0.35; b.vy = (b.vy - 2 * dot * ny) * 0.35; }
       }
     }
+    if (H.solids.length) rollSolids(b);
   }
   b.z = heightAt(H, b.x, b.y);
   return null;
@@ -1357,7 +2107,7 @@ function shoot(dx, dy, p) {
   Replays.swing(dx, dy, p);
   const b = G.ball;
   G.last = { x: b.x, y: b.y };
-  G.strokes++; G.swing = 0; G.preview = null; b.hitTree = false;
+  G.strokes++; G.swing = 0; G.preview = null; b.hitTree = false; b.bonk = null; b.swat = false;
   launch(b, dx, dy, p);
   G.mode = "flight"; setHint("");
 }
@@ -1388,8 +2138,10 @@ function stepMower() {
 }
 const BITS = { fairway: ["#4c9a3c", "#6fb84f"], rough: ["#3f7f33", "#5c9a3a"], green: ["#7fcf5c"], sand: ["#f0e2ad", "#d9c78c"], path: ["#c9c2ae"] };
 function stepBall(dt) {
-  const b = G.ball, wasHit = b.hitTree, bounces = b.bounces, ev = stepPhysics(b, dt, windNow());
+  const b = G.ball, wasHit = b.hitTree, wasBonk = b.bonk, wasSwat = b.swat, bounces = b.bounces, ev = stepPhysics(b, dt, windNow());
   if (b.hitTree && !wasHit) { toast("Tree!"); burst(b.x, b.y, b.z, ["#2f8a3b", "#1f6a2c"], 10, 6); }
+  if (b.swat && !wasSwat) { toast("Windmill!"); burst(b.x, b.y, b.z, ["#ffffff", "#e0352b"], 12, 7); }
+  else if (b.bonk && b.bonk !== wasBonk) { toast(b.bonk.kind === "tunnel" ? "Boing!" : "Bonk!"); burst(b.x, b.y, b.z, b.bonk.kind === "tunnel" ? ["#58a447", "#7cc45c"] : ["#d9cfbd", "#b9ad98"], 10, 6); }
   if (b.bounces > bounces) burst(b.x, b.y, b.z, BITS[terrainAt(H, b.x, b.y)] || BITS.rough, b.bounces === 1 ? 12 : 5, b.bounces === 1 ? 8 : 4);
   if (ev === "water") { burst(b.x, b.y, heightAt(H, b.x, b.y) + 0.5, ["#ffffff", "#bfe3ff"], 22, 12); penalty("Splash!"); }
   else if (ev === "ob") penalty("Out of bounds!");
@@ -1409,9 +2161,12 @@ function driveInput() { // joystick or keys, as a world-space vector with length
   return { x: sx * c - sy * s, y: sx * s + sy * c, len: Math.min(1, l) };
 }
 function stepCart(dt) {
-  const c = G.cart, inp = driveInput(), lie = terrainAt(H, c.x, c.y);
+  const c = G.cart;
+  if (c.loop) return stepLoop(dt);
+  const inp = driveInput(), lie = terrainAt(H, c.x, c.y);
   const sl = slopeAt(H, c.x, c.y), climb = sl.x * Math.cos(c.a) + sl.y * Math.sin(c.a); // slower uphill, quicker down
-  const maxV = TUNE.cartSpeed * (lie === "sand" ? 0.45 : lie === "rough" ? 0.8 : lie === "path" ? 1.25 : 1) * Math.max(0.6, Math.min(1.25, 1 - climb * 1.5));
+  let maxV = TUNE.cartSpeed * (lie === "sand" ? 0.45 : lie === "rough" ? 0.8 : lie === "path" ? 1.25 : 1) * Math.max(0.6, Math.min(1.25, 1 - climb * 1.5));
+  if (c.boost > 0) { c.boost -= dt; maxV *= 1.6; } // just off a booster pad or out of a loop
   let target = 0;
   if (inp.len > 0.08) {
     let diff = Math.atan2(inp.y, inp.x) - c.a;
@@ -1431,19 +2186,63 @@ function stepCart(dt) {
   };
   for (const o of H.obstacles) if (pushFrom(o.x, o.y, (o.kind === "tree" ? o.r * 0.55 : o.r) + R)) c.v = Math.min(c.v, 10);
   pushFrom(H.green.x, H.green.y, H.green.r + R); // no carts on the green
+  for (const s of H.solids) { // walls, towers and windmills (it drives under a tunnel's roof and a castle's gate arch)
+    if (!s.cart || s.zb - s.z0 > 5.2) continue;
+    const o = solidHit(s, c.x, c.y, R);
+    if (o) { c.x += o.nx * o.depth; c.y += o.ny * o.depth; c.v = Math.min(c.v, 10); }
+  }
   for (const e of H.ponds) {
-    for (let i = 0; i < 30 && inEllipse(e, c.x, c.y, R) && !onBridge(H, c.x, c.y, 6); i++) {
-      const d = dist(c.x, c.y, e.x, e.y) || 1;
-      c.x += ((c.x - e.x) / d) * 0.4; c.y += ((c.y - e.y) / d) * 0.4; c.v = Math.min(c.v, 10);
+    for (let i = 0; i < 30 && (H.typed ? inWater(e, c.x, c.y, R) : inEllipse(e, c.x, c.y, R)) && !onBridge(H, c.x, c.y, 6); i++) {
+      if (!H.typed) { // the first holes push straight out from the pond's middle
+        const d = dist(c.x, c.y, e.x, e.y) || 1;
+        c.x += ((c.x - e.x) / d) * 0.4; c.y += ((c.y - e.y) / d) * 0.4;
+      } else if (e.isle && dist(c.x, c.y, e.isle.x, e.isle.y) < e.isle.r + R + 2) { // back up onto the island
+        const d = dist(c.x, c.y, e.isle.x, e.isle.y) || 1;
+        c.x -= ((c.x - e.isle.x) / d) * 0.4; c.y -= ((c.y - e.isle.y) / d) * 0.4;
+      } else { // out the nearest way, square to the shore, so the cart slides along a creek instead of being carried down it
+        const cr = Math.cos(e.rot), sr = Math.sin(e.rot), dx = c.x - e.x, dy = c.y - e.y;
+        const gx = (dx * cr + dy * sr) / (e.rx + R) ** 2, gy = (-dx * sr + dy * cr) / (e.ry + R) ** 2;
+        const wx = gx * cr - gy * sr, wy = gx * sr + gy * cr, wl = Math.hypot(wx, wy) || 1;
+        c.x += (wx / wl) * 0.4; c.y += (wy / wl) * 0.4;
+      }
+      c.v = Math.min(c.v, 10);
     }
   }
   const b = H.bounds;
   c.x = Math.max(b.minX + R, Math.min(b.maxX - R, c.x));
   c.y = Math.max(b.minY + R, Math.min(b.maxY - R, c.y));
+  for (const p of H.boosts) { // booster pads: drive over one the way its arrows point
+    const on = inRect(p, c.x, c.y);
+    if (on && c.pad !== p && Math.cos(c.a) * p.ux + Math.sin(c.a) * p.uy > 0.3) {
+      c.pad = p; c.boost = 1.4; c.v = Math.max(c.v, TUNE.cartSpeed * 1.6); toast("Boost!");
+      burst(c.x, c.y, p.z0, ["#ffd21f", "#ff7a1f", "#ffffff"], 14, 8);
+    } else if (!on && c.pad === p) c.pad = null;
+  }
+  for (const L of H.loops) { // drive onto either end of a loop's track, facing along it, and the loop takes over
+    const dx = c.x - L.x, dy = c.y - L.y, a = dx * L.ux + dy * L.uy, s = dx * L.sx + dy * L.sy, head = Math.cos(c.a) * L.ux + Math.sin(c.a) * L.uy;
+    if (c.v < 3) continue;
+    if (a > -L.E - 2 && a < -L.E + 8 && Math.abs(s) < 3.2 && head > 0.6) c.loop = { L, u: Math.max(0, a + L.E), dir: 1 };
+    else if (a < L.E + 2 && a > L.E - 8 && Math.abs(s - L.sig) < 3.2 && head < -0.6) c.loop = { L, u: loopLen(L) - Math.max(0, L.E - a), dir: -1 };
+    if (c.loop) { toast("Loop-the-loop!"); return stepLoop(0); }
+  }
 
   const atBall = dist(c.x, c.y, G.ball.x, G.ball.y) < TUNE.arrive;
   const atGreen = onGreen() && dist(c.x, c.y, H.green.x, H.green.y) < H.green.r + R + 4;
   if (atBall || atGreen) { c.v = 0; enterAim(); }
+}
+
+// Riding a loop: the track steers, at a good clip, and sends the cart off the far end with a burst of speed.
+function stepLoop(dt) {
+  const c = G.cart, k = c.loop, L = k.L, total = loopLen(L);
+  c.v = Math.max(32, c.v);
+  k.u += k.dir * c.v * dt;
+  const u = Math.max(0, Math.min(total, k.u)), g = loopGround(L, u);
+  c.x = g.x; c.y = g.y; c.a = Math.atan2(L.uy, L.ux) + (k.dir < 0 ? Math.PI : 0);
+  c.lift = loopAt(L, u).z;
+  if (u === 0 || u === total) {
+    c.loop = null; c.lift = 0; c.v = TUNE.cartSpeed * 1.5; c.boost = 1.2;
+    burst(c.x, c.y, L.z0 + 1, ["#ff6a13", "#ffe14d", "#ffffff"], 16, 9);
+  }
 }
 
 // ───────────────────────── Finish and leaderboard ─────────────────────────
@@ -1539,29 +2338,41 @@ function begin(seed, practice) {
 }
 if (Leaderboard.online) $("boardNote").hidden = true;
 // Only today's hole counts: a hole opened with ?date= or a random one is practice.
-$("start").onclick = () => begin(G.date, G.date !== nyDate());
-$("again").onclick = () => begin(G.date, G.date !== nyDate());
+$("start").onclick = () => begin(G.date, G.date !== nyDate() || TRYING);
+$("again").onclick = () => begin(G.date, G.date !== nyDate() || TRYING);
 const randomHole = () => begin("practice-" + Math.random().toString(36).slice(2, 8), true);
 $("random").onclick = randomHole; $("random2").onclick = randomHole;
 
 function showTitle() {
   G.date = new URLSearchParams(location.search).get("date") || nyDate();
   loadHole(G.date);
-  $("holeLine").textContent = `Hole #${holeNumber(G.date)} · ${G.date}`;
-  const facts = [["Length", `${Math.round(dist(0, 0, H.cup.x, H.cup.y))} yds`], ["Par", "4"], ["Weather", WEATHER[H.weather].name], ["Wind", `${H.wind.mph} mph`],
-    ["Water", `${H.ponds.length} pond${H.ponds.length === 1 ? "" : "s"}`]];
+  $("holeLine").textContent = `Hole #${holeNumber(G.date)} · ${G.date}` + (TRYING ? " · practice" : "");
+  const water = H.typed ? waterWords(H) : `${H.ponds.length} pond${H.ponds.length === 1 ? "" : "s"}`;
+  const facts = [...(H.typed ? [["Hole", H.typeName]] : []), ["Length", `${H.yards || Math.round(dist(0, 0, H.cup.x, H.cup.y))} yds`], ["Par", String(H.par)],
+    ["Weather", WEATHER[H.weather].name], ["Wind", `${H.wind.mph} mph`], ["Water", water]];
   $("facts").innerHTML = "";
   for (const [k, v] of facts) {
     const d = document.createElement("div"); d.className = "chip";
     const s = document.createElement("small"), b = document.createElement("b");
     s.textContent = k; b.textContent = v; d.append(s, b); $("facts").append(d);
   }
+  const kinds = [...H.pieces.map((p) => p.kind), ...(H.loops.length ? ["loop"] : []), ...(H.boosts.length ? ["boost"] : [])];
+  $("extras").hidden = !kinds.length;
+  $("extras").textContent = kinds.length ? `Look out for ${listWords([...new Set(kinds)].map((k) => PIECES[k]))}.` : "";
   const done = store.get(officialKey(), null);
   if (done) {
     $("already").hidden = false;
     $("already").textContent = `Your best time today: ${fmt(done.score)}. Play again to beat it.`;
     $("random").hidden = false;
   }
+}
+function listWords(a) { return a.length < 2 ? a.join("") : `${a.slice(0, -1).join(", ")} and ${a[a.length - 1]}`; }
+function waterWords(H) {
+  const rest = H.ponds.filter((p) => !p.creek && !p.isle), lakes = rest.filter((p) => p.rx > 30).length, ponds = rest.length - lakes, bits = [];
+  if (H.isle || lakes) bits.push("lake");
+  if (H.creek) bits.push("creek");
+  if (ponds) bits.push(`${ponds} pond${ponds === 1 ? "" : "s"}`);
+  return bits.join(" + ") || "none";
 }
 setInterval(() => {
   const s = secondsToNyMidnight();
@@ -1644,10 +2455,14 @@ function rpUpdate(now) {
       tp.needsUpdate = true;
     }
     // The cart, leaning with the hill; someone is at the wheel only while it is being driven.
-    const cs = slopeAt(H, C.x, C.y);
-    r.cart.position.set(C.x, C.y, hAt(C.x, C.y));
-    r.cart.quaternion.setFromUnitVectors(UPZ, tmp.set(-cs.x, -cs.y, 1).normalize());
-    r.cartBody.rotation.z = C.a; r.driver.visible = m === 2;
+    const cs = slopeAt(H, C.x, C.y), track = H.loops.length && onLoop(H, C.x, C.y, C.a);
+    if (track) placeOnLoop(r.cart, r.cartBody, track); // a recorded cart going round a loop
+    else {
+      r.cart.position.set(C.x, C.y, hAt(C.x, C.y));
+      r.cart.quaternion.setFromUnitVectors(UPZ, tmp.set(-cs.x, -cs.y, 1).normalize());
+      r.cartBody.rotation.z = C.a;
+    }
+    r.driver.visible = m === 2;
     // The golfer stands at the ball, winds up before each recorded swing, swings, and cheers at the end.
     const J = r.J, shot = m === 0 ? r.shots[si + 1] || r.shots[si] : r.shots[Math.max(0, si)];
     const at = m === 0 || !shot ? P : shot, rot = shot ? shot.a - Math.PI / 2 : RP.base;
@@ -1894,6 +2709,7 @@ function updateCamera(dt) {
   } else if (G.mode === "drive") {
     fx = G.cart.x; fy = G.cart.y; cam.back = 19; cam.height = 11; cam.ahead = 14; turn = 2.4;
     cam.rotTarget = G.cart.a - Math.PI / 2;
+    if (G.cart.loop) { lookZ = G.cart.lift * 0.6; lift = G.cart.lift * 0.3; cam.ahead = 2; cam.back = 24; cam.rotTarget += 1.2; turn = 4; } // swing round to watch from the side
   } else if (G.mode === "done") {
     fx = H.cup.x; fy = H.cup.y; cam.back = 15; cam.height = 8; cam.ahead = 0; turn = 1;
     cam.rotTarget = cam.rot + 0.4; // slow orbit around the pin
@@ -1920,6 +2736,17 @@ function updateCamera(dt) {
 }
 
 const tmp = new THREE.Vector3(), UPZ = new THREE.Vector3(0, 0, 1);
+// Stand a cart on a loop's track, u along it, facing the way it is going (dir), wheels on the track even upside down.
+const LX = new THREE.Vector3(), LY = new THREE.Vector3(), LZ = new THREE.Vector3(), LM = new THREE.Matrix4();
+function placeOnLoop(mesh, body, { L, u, dir }) {
+  const q = loopAt(L, u), ca = Math.cos(q.ang), sa = Math.sin(q.ang);
+  mesh.position.set(L.x + L.ux * q.a + L.sx * q.s, L.y + L.uy * q.a + L.sy * q.s, L.z0 + LOOP_DECK + q.z);
+  LX.set(L.ux * ca * dir, L.uy * ca * dir, sa * dir);
+  LZ.set(-L.ux * sa, -L.uy * sa, ca);
+  LY.crossVectors(LZ, LX);
+  mesh.quaternion.setFromRotationMatrix(LM.makeBasis(LX, LY, LZ));
+  body.rotation.z = 0;
+}
 function draw(dt) {
   const b = G.ball, hAt = (x, y) => heightAt(H, x, y), now = performance.now() / 1000;
   waterMat.uniforms.time.value = now;
@@ -1961,14 +2788,24 @@ function draw(dt) {
   golferMesh.position.set(gx, gy, hAt(gx, gy));
   golferMesh.rotation.z = cam.rot;
 
-  const c = G.cart, cs = slopeAt(H, c.x, c.y);
-  cartMesh.position.set(c.x, c.y, hAt(c.x, c.y));
-  cartMesh.quaternion.setFromUnitVectors(UPZ, tmp.set(-cs.x, -cs.y, 1).normalize()); // lean with the hill
-  cartBody.rotation.z = c.a;
+  const c = G.cart, cs = slopeAt(H, c.x, c.y), track = c.loop || (H.loops.length && onLoop(H, c.x, c.y, c.a));
+  if (track) placeOnLoop(cartMesh, cartBody, track);
+  else {
+    cartMesh.position.set(c.x, c.y, hAt(c.x, c.y));
+    cartMesh.quaternion.setFromUnitVectors(UPZ, tmp.set(-cs.x, -cs.y, 1).normalize()); // lean with the hill
+    cartBody.rotation.z = c.a;
+  }
   animate(dt, now);
   cartMesh.visible = G.mode !== "replay";
   if (G.mode === "replay") { ballMesh.visible = ballShadow.visible = golferMesh.visible = false; rpTags(); }
 
+  // Set pieces standing between the camera and what it follows fade out of the way; sails turn, flags flap.
+  for (const f of H.fades) {
+    const vx = cam.fx - cam.pos.x, vy = cam.fy - cam.pos.y, t = ((f.x - cam.pos.x) * vx + (f.y - cam.pos.y) * vy) / (vx * vx + vy * vy || 1);
+    const near = dist(f.x, f.y, cam.pos.x + vx * clamp01(t), cam.pos.y + vy * clamp01(t)) < f.rad + 3, want = t > -0.1 && t < 1.15 && near ? 0.3 : 1;
+    if (Math.abs(f.fade - want) > 0.005) { f.fade += (want - f.fade) * Math.min(1, dt * 6); for (const m of f.mats) m.opacity = f.fade; }
+  }
+  for (const a of H.anims) a(now);
   // Hide trees standing between the camera and what it follows.
   for (const o of H.obstacles) {
     if (o.kind !== "tree") continue;
@@ -2044,4 +2881,5 @@ requestAnimationFrame(frame);
 
 // For testing and tuning from the browser console, on a developer's own machine only. The live site must not
 // offer this: it would let anyone end a round or change the rules from the console.
-if (["localhost", "127.0.0.1"].includes(location.hostname)) window.__dp = { finish, G, TUNE, cam, QUALITY, onBridge, simulate, generateHole, terrainAt, heightAt, hole: () => H, shoot, Replays, RP };
+if (["localhost", "127.0.0.1"].includes(location.hostname)) window.__dp = { finish, G, TUNE, cam, QUALITY, onBridge, simulate, generateHole, terrainAt, heightAt, hole: () => H, shoot, Replays, RP,
+  holeType, fairD, inWater, solidHit, onLoop, loopGround, loopLen, stepPhysics, launch, loadHole, begin, stepCart };
