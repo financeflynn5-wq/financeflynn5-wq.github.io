@@ -20,7 +20,7 @@ window.SITE = {
   // To change it, set this to just one game id, like: featured: "daily-swing",
   featured: Date.now() < Date.parse("2026-11-29T05:00:00Z") ? "polar-penguin-fight" : "daily-swing",
   // Show the competition banner on the home page (false hides it)
-  competitionBanner: true,
+  competitionBanner: false,
   // Paste your links here. Any left empty are hidden.
   links: {
     youtube: "https://www.youtube.com/@Future_Flynn5",
