@@ -21,10 +21,10 @@ The days go through all six types in a shuffled order, so each type comes up onc
 
 - **Loop-the-loop**: on some holes a creek runs right across, and the only way over for the cart is a loop-the-loop. Drive onto the
   orange track, lined up with it, and the loop takes over and spits you out with a burst of speed. It works in both directions.
-  From `LOOP_FIX_FROM` in `game.js` (2026-12-09, and on every practice hole) the track runs straight down the fairway, square
+  From `LOOP_FIX_FROM` in `game.js` (2026-12-08, and on every practice hole) the track runs straight down the fairway, square
   across the creek, level with the banks like a bridge, standing on legs under the track only; a cart heading for either end
-  is eased onto the line. Earlier days keep their old, angled loop so their replays still match. `LOOP_FIX_FROM` must be a
-  day that has not started when this goes live; moving it changes the hole on loop days from then on.
+  is eased onto the line. Earlier days keep their old, angled loop so their replays still match. Only the loop changes:
+  the room kept clear for it is still worked out from the old angle, so the rest of every hole is exactly as before.
 - **Booster pads**: drive over one the way its arrows point for a burst of speed.
 - **Tower**: stands in the way. Balls bounce off it, and drop off its roof.
 - **Windmill**: its sails turn with the clock and swat balls back. A ball can roll in the front door and out the back.
