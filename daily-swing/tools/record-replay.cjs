@@ -86,7 +86,9 @@ async function openPage(browser, port, data) {
   const data = await rows();
   if (!data.length) throw new Error(`No rounds on ${date}`);
   const server = await serve(), port = server.address().port;
-  const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+  // One browser per worker: pages in one browser share its single (software) GPU process, which would be the bottleneck.
+  const launch = () => chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+  const browser = await launch();
   const probe = await openPage(browser, port, data);
   const info = await probe.evaluate(() => ({ sh: window.__dp.SH.vEnd, dur: window.__dp.RP.dur / 100, rounds: window.__dp.RP.runs.length,
     top: window.__dp.SH.top.map((r) => `${r.rank}. ${r.name} ${r.score}`),
@@ -119,7 +121,7 @@ async function openPage(browser, port, data) {
   await Promise.all(Array.from({ length: workers }, async (_, w) => {
     const from = w * per, to = Math.min(total, from + per);
     if (from >= to) return;
-    const page = await openPage(browser, port, data);
+    const own = await launch(), page = await openPage(own, port, data);
     const warm = Math.max(0, from - WARM * fps);
     for (let f = warm; f < to; f++) {
       await page.evaluate(({ f, fps, shorts, speed, snap }) => {
@@ -135,7 +137,7 @@ async function openPage(browser, port, data) {
         console.log(`${done}/${total} frames, about ${left.toFixed(0)} min left`);
       }
     }
-    await page.close();
+    await own.close();
   }));
   await browser.close(); server.close();
   execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(fps), "-i", path.join(dir, "%06d.jpg"),
