@@ -95,7 +95,7 @@ const TYPES_FROM = "2026-12-05";
 // From LOOP_FIX_FROM on, a loop-the-loop runs straight down the fairway, square across its creek, with its track level
 // with the banks (before, it sat at an angle down in the creek bed, its run-up buried in the banks). Earlier days keep
 // the old loop, so their replays still line up. A practice hole always gets the new one.
-const LOOP_FIX_FROM = "2026-12-09";
+const LOOP_FIX_FROM = "2026-12-08";
 const isDate = (s) => /^\d{4}-\d\d-\d\d$/.test(s);
 function generateHole(seed) {
   const H = isDate(seed) && seed < TYPES_FROM && !urlArg("type") && !urlArg("pieces") ? classicHole(seed) : typedHole(seed); // a link asking for a type or pieces gets them on any day
@@ -437,11 +437,14 @@ function typedHole(seed) {
     const c = Math.cos(creek.rot), s = Math.sin(creek.rot);
     creek.rx = Math.max(...[bounds.minX, bounds.maxX].flatMap((x) => [bounds.minY, bounds.maxY].map((y) => Math.abs((x - p.x) * c + (y - p.y) * s)))) + 30;
     ponds.push(creek);
-    const ux = p.tx * Math.cos(tilt) - p.ty * Math.sin(tilt), uy = p.tx * Math.sin(tilt) + p.ty * Math.cos(tilt);
-    const ls = Math.sign(ux * p.ty - uy * p.tx) || 1, E = 15, sig = 5.6; // the loop shifts its track away from the creek, toward the green
+    const turn = (t) => [p.tx * Math.cos(t) - p.ty * Math.sin(t), p.tx * Math.sin(t) + p.ty * Math.cos(t)];
+    const [wx, wy] = turn(was), [ux, uy] = turn(tilt), wl = Math.sign(wx * p.ty - wy * p.tx) || 1, E = 15, sig = 5.6;
+    const ls = wl; // the loop shifts its track sideways as it goes round, to the same side as the old one
     const L = { x: p.x, y: p.y, ux, uy, sx: -uy * ls, sy: ux * ls, E, rho: 6.5, sig, fix: !!fix };
     loops.push(L);
-    keep.push({ x: p.x, y: p.y, r: 24 }, { x: p.x + L.sx * sig / 2, y: p.y + L.sy * sig / 2, ux, uy, hl: E + 22, hw: sig / 2 + 5 }); // and a clear run-up at each end
+    // Room kept clear round the loop and a run-up at each end. It is still worked out from the old, angled loop, so the
+    // rest of the hole (pieces, trees, water) comes out exactly as it did before the fix.
+    keep.push({ x: p.x, y: p.y, r: 24 }, { x: p.x - wy * wl * sig / 2, y: p.y + wx * wl * sig / 2, ux: wx, uy: wy, hl: E + 22, hw: sig / 2 + 5 });
   }
   if (split) { // water between the two routes, or room for a set piece
     const { f, m, wide, tight, hw2, axis } = split, mid = axis.at((f + m) / 2);
