@@ -2842,9 +2842,9 @@ function shCamera() {
     let pool = vt < SH.vPhase + 0.4 ? RP.runs.filter((r) => !r.hidden && !r.done) : top;
     if (pool === top) { // the Top 5 still playing near the one nearest the hole; around the winning putt, near the winner
       const byCup = top.slice().sort((a, b) => dist(a.focus.x, a.focus.y, cup.x, cup.y) - dist(b.focus.x, b.focus.y, cup.x, cup.y));
-      const lead = vt > SH.vWin - 3 && vt < SH.vWin + 1.6 ? SH.win : byCup[0]; // stay on the winner for the burst
-      pool = top.filter((r) => dist(r.focus.x, r.focus.y, lead.focus.x, lead.focus.y) < 50);
-      if (!pool.includes(lead)) pool.push(lead);
+      const onWin = vt > SH.vWin - 3 && vt < SH.vWin + 1.6; // stay on the winner's ball, then the cup, for the burst
+      const lead = onWin ? (SH.win.done ? { focus: { x: cup.x, y: cup.y, z: heightAt(H, cup.x, cup.y) + 3 } } : SH.win) : byCup[0];
+      pool = onWin ? [lead] : top.filter((r) => dist(r.focus.x, r.focus.y, lead.focus.x, lead.focus.y) < 50);
     }
     if (pool.length > 6) { // leave out the 20% furthest behind
       pool = pool.slice().sort((a, b) => dist(a.focus.x, a.focus.y, cup.x, cup.y) - dist(b.focus.x, b.focus.y, cup.x, cup.y));
@@ -2895,9 +2895,9 @@ function shTags() {
     const el = r.shTag, s = el.style;
     if (!el) continue;
     const a = clamp01((vt - (SH.vPhase + 0.35 + (r.rank - 1) * 0.12)) / 0.35);
-    const f = r.focus;
+    const f = r.done ? { x: H.cup.x, y: H.cup.y, z: heightAt(H, H.cup.x, H.cup.y) + 3 } : r.focus; // holed out: the plate goes to the cup
     tmp.set(f.x, f.y, f.z).applyMatrix4(camera.matrixWorldInverse);
-    const gone = r.done && vt > SH.vBoard + 0.6; // once on the board, a finished player's plate goes
+    const gone = r.done && vt > SH.vBoard - 0.2; // when the board comes up, finished players' plates go
     if (!a || r.hidden || tmp.z > -0.5 || gone) { s.display = "none"; continue; }
     tmp.set(f.x, f.y, f.z).project(camera);
     const tm = r.done ? `✓ ${shSec(r.score)}` : "";
