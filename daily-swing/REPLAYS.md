@@ -65,3 +65,34 @@ grant execute on function public.get_replays(date, text) to anon, authenticated;
 - A recording is about 10 KB. To clear old ones: `delete from public.replays where day < '2027-01-01';`
 - Every round of a day is loaded (the database sends up to 200). Up to 60 play at once to start: every player's best round, then the fastest other tries. **Everyone** in the Players panel plays every round.
 - The 🏷 button sets the name tags: Stacked (tags that would overlap are lifted into a column), Overlap (each tag stays above its player), or Off (only the player you follow keeps a tag).
+
+## Shorts mode (vertical video)
+
+Add `&shorts` to a replay link: `daily-swing/?replay&shorts&date=2026-12-07`. It plays the day as a ~32 second 9:16 clip
+for YouTube Shorts and TikTok. The ordinary viewer is unchanged without `&shorts`.
+
+- **Frame:** 9:16 in the middle of the window. The header (Hole #, date, number of tries) sits at the top centre.
+  Nothing is drawn in the bottom 30% or at the right-hand edge, where Shorts and TikTok put captions and buttons.
+  The controls hide until you move the mouse or tap; **R** starts again, **space** pauses.
+- **Story:** everyone tees off with no name tags. When the leaders get near the green, everyone outside the Top 5 fades
+  out and the Top 5 get name plates. The Top 5 is each player's single best round (names match in any capitals).
+  The winner has a gold plate with a crown, a gold ring and a bright trail, and a gold burst when their putt drops.
+  2.5 seconds later a Top 5 board comes up and stays to the end.
+- **Speed:** real speed for the first ~4 seconds, for carts bunched up (above all on bridges and loops) and for the
+  Top 5's putts; 2.5x to 4x for flights and open driving, chosen so the whole clip lands near the length asked for.
+  `&len=40` asks for 40 seconds (15 to 90). The time readout shows the current speed.
+- `&shorts=wide` does the same in the full window (16:9), for a highlight cut on stream.
+
+## Recording a video
+
+`tools/record-replay.cjs` records a day to an MP4 with the page itself, frame by frame, on a local server. It needs
+Node, Playwright (with Chromium) and ffmpeg. The passcode comes from the `REPLAY_CODE` environment variable (or give
+`--rows file.json` with the rounds); it never goes in the repository.
+
+```sh
+REPLAY_CODE=... node daily-swing/tools/record-replay.cjs --date 2026-12-07 --format shorts --out shorts.mp4   # 1080x1920, 60 fps
+REPLAY_CODE=... node daily-swing/tools/record-replay.cjs --date 2026-12-07 --format stream --out stream.mp4   # 1920x1080, 30 fps, real speed
+```
+
+Other options: `--len 32`, `--fps 30`, `--speed 2` (stream), `--workers 4`, and `--stills 2,10,20` to save a few
+pictures to check a cut before rendering the whole thing. A 32 second Short takes roughly 15 to 25 minutes on 4 cores.

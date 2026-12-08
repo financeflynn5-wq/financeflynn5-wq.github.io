@@ -945,6 +945,14 @@ const QUALITY = (() => {
   return matchMedia("(pointer: coarse)").matches || Math.min(window.innerWidth, window.innerHeight) < 700 ? "low" : "high";
 })();
 const HI = QUALITY === "high";
+// Shorts mode for the replay viewer (?replay&shorts): a 9:16 frame for YouTube Shorts and TikTok, a ramped speed so the day
+// fits in about half a minute, and a Top 5 finish. &shorts=wide does the same in the full window. &len=32 sets the length.
+// &rec is for the recording script (tools/record-replay.mjs): no controls, and the script moves the clock itself.
+const SH = (() => {
+  const q = new URLSearchParams(location.search), on = q.has("replay") && q.has("shorts");
+  return { on, wide: on && q.get("shorts") === "wide", rec: q.has("rec"), len: Math.max(15, Math.min(90, +q.get("len") || 32)),
+    vt: 0, vEnd: 0, plan: null, top: [], popped: false };
+})();
 const $ = (id) => document.getElementById(id);
 const canvas = $("c");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -993,10 +1001,19 @@ if (HI) {
 let W = 1, Hpx = 1;
 function resize() {
   W = window.innerWidth; Hpx = window.innerHeight;
+  let left = 0, top = 0;
+  if (SH.on && !SH.wide) { // the biggest 9:16 frame that fits, in the middle of the window
+    const w = Math.min(W, Math.round((Hpx * 9) / 16)), h = Math.min(Hpx, Math.round((w * 16) / 9));
+    left = Math.round((W - w) / 2); top = Math.round((Hpx - h) / 2); W = w; Hpx = h;
+  }
+  if (SH.on) for (const el of [canvas, $("rpTags"), $("sh")]) Object.assign(el.style, { inset: "auto", left: left + "px", top: top + "px", width: W + "px", height: Hpx + "px" });
+  if (SH.on) $("sh").style.fontSize = Hpx / 100 + "px"; // the Shorts overlay is sized in hundredths of the frame's height
   renderer.setSize(W, Hpx, false);
   if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(W, Hpx); }
   camera.aspect = W / Hpx;
   camera.fov = camera.aspect < 1 ? 70 : 52; // taller view on a phone held upright
+  // In a Short the action sits a little above the middle, clear of the captions and buttons at the bottom.
+  if (SH.on && !SH.wide) camera.setViewOffset(W, Hpx, 0, Hpx * 0.06, W, Hpx); else camera.clearViewOffset();
   camera.updateProjectionMatrix();
 }
 window.addEventListener("resize", resize);
@@ -2433,12 +2450,16 @@ function rpAdd(row, i) {
 function rpClear() {
   for (const r of RP.runs) { scene.remove(r.ball, r.trail, r.J.root, r.cart); r.tag.remove(); }
   RP.runs = []; RP.t = 0; RP.dur = 0; RP.playing = false; RP.follow = -1;
+  if (SH.on) shReset();
 }
 // Place everyone for the current moment of the replay.
 const rpQ = {};
 function rpUpdate(now) {
   const dt = Math.min(0.25, RP.clock ? now - RP.clock : 0); RP.clock = now;
-  if (RP.playing) { RP.t = Math.min(RP.dur, RP.t + dt * RP.speed * 100); if (RP.t >= RP.dur) RP.playing = false; }
+  if (SH.on && SH.plan) { // Shorts: the clock is video time, and the plan turns it into replay time
+    if (RP.playing) { SH.vt = Math.min(SH.vEnd, SH.vt + dt); if (SH.vt >= SH.vEnd) RP.playing = false; }
+    RP.t = shT(SH.vt);
+  } else if (RP.playing) { RP.t = Math.min(RP.dur, RP.t + dt * RP.speed * 100); if (RP.t >= RP.dur) RP.playing = false; }
   const T = RP.t, hAt = (x, y) => heightAt(H, x, y), clampN = (v, a, b) => Math.max(a, Math.min(b, v));
   for (const r of RP.runs) {
     if (r.hidden) { r.ball.visible = r.trail.visible = r.J.root.visible = r.cart.visible = false; continue; }
@@ -2451,7 +2472,7 @@ function rpUpdate(now) {
     r.trail.visible = flying;
     if (flying) {
       const tp = r.trail.geometry.attributes.position;
-      for (let i = 0; i < RP_TRAIL; i++) { const q = rpPos(k.b, Math.max(r.shots[si].t, T - i * 5), rpQ); tp.setXYZ(i, q.x, q.y, q.z + 0.6); }
+      for (let i = 0, n = r.trailN || RP_TRAIL; i < n; i++) { const q = rpPos(k.b, Math.max(r.shots[si].t, T - i * 5), rpQ); tp.setXYZ(i, q.x, q.y, q.z + 0.6); }
       tp.needsUpdate = true;
     }
     // The cart, leaning with the hill; someone is at the wheel only while it is being driven.
@@ -2486,7 +2507,9 @@ function rpUpdate(now) {
     else { f.x = P.x; f.y = P.y; f.z = Math.max(P.z + 2, m === 0 ? hAt(gx, gy) + 5.5 : 0); }
     const label = done ? `${r.name} ✓ ${fmt(r.score)}` : r.name;
     if (label !== r.label) r.tag.textContent = r.label = label;
+    if (SH.on) shFade(r);
   }
+  if (SH.on) { shCamera(); shOverlay(); return; }
   // Camera: one player close up, or everyone who is still playing, pulled back far enough to fit them.
   const v = RP.view, one = RP.runs[RP.follow];
   if (one) {
@@ -2602,7 +2625,8 @@ async function rpLoad(date) {
   RP.note = !RP.total ? "No rounds were recorded this day." : RP.total > RP_MAX ? `Playing ${RP_MAX} of ${RP.total} to start: everyone's best, then the fastest tries. Tap 👥 then Everyone to play every round.` : "";
   rpPick();
   rpList(!RP.total ? "No rounds were recorded this day." : RP.total > RP_MAX ? `Playing ${RP_MAX} of ${RP.total} to start: everyone's best, then the fastest tries. Tap 👥 then Everyone to play every round.` : "");
-  RP.playing = RP.runs.length > 0;
+  RP.playing = RP.runs.length > 0 && !SH.rec;
+  if (SH.on) shPrepare();
 }
 // Which rounds start on screen when there are more than RP_MAX: every player's best round first, so nobody is left out,
 // then the fastest of the other tries. Rows come fastest first and keep that order.
@@ -2616,6 +2640,7 @@ function rpChoose(rows) {
 
 function rpInit() {
   document.body.classList.add("replay");
+  if (SH.rec) document.body.classList.add("shRec"); // the recording script hides the controls
   $("title").classList.remove("on"); $("rp").hidden = false;
   const q = new URLSearchParams(location.search), given = q.get("replay") || "";
   if (given.length >= 6) { // a link that carries the passcode: remember it on this device and take it out of the address bar
@@ -2625,7 +2650,10 @@ function rpInit() {
   RP.code = store.get("dailyswing:replaycode", "");
   $("rpPrev").onclick = () => rpLoad(shiftDay(RP.day, -1));
   $("rpNext").onclick = () => rpLoad(shiftDay(RP.day, 1));
-  const toggle = () => { if (!RP.playing && RP.t >= RP.dur) RP.t = 0; RP.playing = !RP.playing && RP.dur > 0; };
+  const toggle = () => {
+    if (SH.on && SH.plan) { if (!RP.playing && SH.vt >= SH.vEnd) SH.vt = 0; RP.playing = !RP.playing; return; }
+    if (!RP.playing && RP.t >= RP.dur) RP.t = 0; RP.playing = !RP.playing && RP.dur > 0;
+  };
   $("rpPlay").onclick = toggle;
   RP.names = RP_NAMES[store.get("dailyswing:replaynames", "stack")] ? store.get("dailyswing:replaynames", "stack") : "stack";
   $("rpNames").textContent = RP_NAMES[RP.names];
@@ -2639,7 +2667,7 @@ function rpInit() {
   $("rpAll").onclick = () => { for (const r of RP.runs) r.hidden = false; rpApply(); };
   $("rpNone").onclick = () => { for (const r of RP.runs) r.hidden = true; rpApply(); };
   $("rpBest").onclick = () => { const seen = new Set(); for (const r of RP.runs) { r.hidden = seen.has(r.name); seen.add(r.name); } rpApply(); }; // runs come fastest first
-  $("rpSeek").oninput = () => { RP.t = ($("rpSeek").value / 1000) * RP.dur; };
+  $("rpSeek").oninput = () => { if (SH.on && SH.plan) SH.vt = ($("rpSeek").value / 1000) * SH.vEnd; else RP.t = ($("rpSeek").value / 1000) * RP.dur; };
   $("rpOpen").onclick = () => {
     const code = $("rpCode").value.trim();
     if (!code) return $("rpCode").focus();
@@ -2648,7 +2676,249 @@ function rpInit() {
   $("rpCode").addEventListener("keydown", (e) => { if (e.key === "Enter") $("rpOpen").click(); });
   window.addEventListener("keydown", (e) => { if (e.key === " " && e.target === document.body) { e.preventDefault(); toggle(); } });
   canvas.addEventListener("wheel", (e) => { e.preventDefault(); RP.zoom = Math.max(0.35, Math.min(3, RP.zoom * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+  if (SH.on) shInit(toggle);
   rpLoad(G.date);
+}
+
+// ───────────────────────── Replays: Shorts mode ─────────────────────────
+// ?replay&shorts. Everyone tees off together with no name tags. As the leaders near the green, everyone outside the Top 5
+// fades away and the Top 5 get name plates; the winner has a gold plate, a gold ring and a bright trail, and a gold burst
+// when their putt drops. 2.5 s later a Top 5 board comes up. The speed ramps so the whole thing lasts about SH.len seconds:
+// real speed for the tee-off, carts bunched up on bridges and loops, and the Top 5's putts; quicker everywhere else.
+// Everything on screen is worked out from the video clock SH.vt, so a recording can jump to any frame.
+const SH_GOLD = "#ffd23f", SH_GOLDS = ["#ffd23f", "#fff2a8", "#ffb81c", "#ffffff"];
+const SH_CROWN = '<svg viewBox="0 0 24 18" aria-hidden="true"><path d="M2 16h20l1.5-12-6.5 5-5-8-5 8L.5 4z" fill="#ffd23f" stroke="#7a5200" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+const shKey = (n) => String(n || "").trim().toLowerCase();
+const shSec = (s) => `${(+s).toFixed(1)}s`;
+const shEsc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+function shInit(toggle) {
+  document.body.classList.add("shorts");
+  if (SH.wide) document.body.classList.add("shWide");
+  if (SH.rec) document.body.classList.add("shRec");
+  $("sh").hidden = false;
+  // The controls stay out of the picture: they show while the mouse moves or after a tap, then hide again.
+  let idle = 0;
+  const wake = () => { document.body.classList.add("shUi"); clearTimeout(idle); idle = setTimeout(() => document.body.classList.remove("shUi"), 2500); };
+  if (!SH.rec) { window.addEventListener("pointermove", wake); window.addEventListener("pointerdown", wake); wake(); }
+  window.addEventListener("keydown", (e) => { if ((e.key === "r" || e.key === "R") && SH.plan) { SH.vt = 0; RP.playing = true; } });
+  SH.halo = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.75, 40), basic(SH_GOLD, 0.9));
+  SH.halo.visible = false; scene.add(SH.halo);
+  resize();
+}
+function shReset() {
+  SH.plan = null; SH.top = []; SH.win = null; SH.vt = 0; SH.vEnd = 0; SH.popped = false;
+  $("shTags").innerHTML = ""; $("shBoard").innerHTML = ""; $("shBoard").style.opacity = 0; $("shHead").innerHTML = "";
+}
+// When a round's ball first got near the hole, and first sat on the green.
+function shWhen(r, test) {
+  const b = r.k.b;
+  for (let i = 0; i < b.length; i += 4) if (test(b[i + 1] / 10, b[i + 2] / 10, b[i + 3] / 10)) return b[i];
+  return r.dur;
+}
+function shPrepare() {
+  shReset();
+  const cup = H.cup, shown = RP.runs.filter((r) => !r.hidden);
+  if (!shown.length) return;
+  // The Top 5 is each player's single best round. Runs come fastest first; a player is their name in any capitals.
+  const seen = new Set();
+  for (const r of RP.runs) {
+    const k = shKey(r.name);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    if (SH.top.length < 5) { r.rank = SH.top.length + 1; r.hidden = false; SH.top.push(r); }
+  }
+  const all = RP.runs.filter((r) => !r.hidden), win = (SH.win = SH.top[0]);
+  // The winner: a brighter ball and a longer, pale gold trail.
+  win.ball.material.emissiveIntensity = 1.1;
+  scene.remove(win.trail); win.trailN = 40;
+  win.trail = new THREE.Line(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(win.trailN * 3), 3)),
+    new THREE.LineBasicMaterial({ color: "#fff2a8" }));
+  win.trail.frustumCulled = false; scene.add(win.trail);
+
+  // Key moments, in replay time (1/100 s).
+  const near = SH.top.map((r) => shWhen(r, (x, y) => dist(x, y, cup.x, cup.y) < 45));
+  SH.tPhase = Math.max(400, Math.min(Math.min(...near), win.dur - 150));
+  SH.tEnd = Math.max(...SH.top.map((r) => r.dur)) + 60;
+  const putts = SH.top.map((r) => shWhen(r, (x, y, z) => terrainAt(H, x, y) === "green" && z - heightAt(H, x, y) < 0.3));
+
+  // Which moments play at real speed. Sampled every 0.1 s of replay time.
+  const STEP = 10, n = Math.ceil(SH.tEnd / STEP) + 1, slow = new Uint8Array(n), c = {};
+  for (let i = 0; i < n; i++) {
+    const T = i * STEP;
+    if (T < 380) { slow[i] = 1; continue; } // the tee-off
+    if (SH.top.some((r, j) => T >= putts[j] - 50 && T <= r.dur + 60)) { slow[i] = 1; continue; } // a Top 5 putt
+    const carts = [];
+    for (const r of T < SH.tPhase ? all : SH.top) {
+      if (T >= r.dur) continue;
+      const mi = rpLast(r.k.m, 2, T);
+      if (mi >= 0 && r.k.m[mi * 2 + 1] === 2) { rpPos(r.k.c, T, c, true); carts.push({ x: c.x, y: c.y, a: c.a }); }
+    }
+    let crowd = 0, narrow = false; // carts on the move bunched together, above all on a bridge or a loop
+    for (const a of carts) {
+      let k = 1;
+      for (const b of carts) if (a !== b && Math.hypot(a.x - b.x, a.y - b.y) < 9) k++;
+      crowd = Math.max(crowd, k);
+      if (k >= 3 && (onBridge(H, a.x, a.y, 2) || (H.loops.length && onLoop(H, a.x, a.y, a.a)))) narrow = true;
+    }
+    if (crowd >= 5 || narrow) slow[i] = 1;
+  }
+  // Pick the quick speed (2.5x to 4x, more only if it must) so the video lands near SH.len seconds.
+  const secs = (STEP / 100), aSlow = slow.reduce((a, b) => a + b, 0) * secs, aFast = n * secs - aSlow, hold = 3;
+  let fast = Math.max(2.5, Math.min(8, aFast / Math.max(0.5, SH.len - hold - aSlow))), soft = 1;
+  if (aSlow + aFast / fast + hold > SH.len + 2) soft = Math.min(2, aSlow / Math.max(1, SH.len - hold - aFast / fast)); // still too long: quicken the real-speed parts a little
+  else if (aSlow + aFast / fast + hold < SH.len - 1) soft = Math.max(0.75, aSlow / Math.max(1, SH.len - hold - aFast / fast)); // too short: let them run slightly slow
+  const sp = Array.from(slow, (v) => (v ? soft : fast));
+  // Ease between speeds rather than jump: at most RATE x faster or slower per second of video.
+  const RATE = 5;
+  for (let i = n - 2; i >= 0; i--) sp[i] = Math.min(sp[i], sp[i + 1] + (RATE * secs) / sp[i + 1]);
+  for (let i = 1; i < n; i++) sp[i] = Math.min(sp[i], sp[i - 1] + (RATE * secs) / sp[i - 1]);
+  const vts = new Float64Array(n);
+  for (let i = 1; i < n; i++) vts[i] = vts[i - 1] + secs / ((sp[i - 1] + sp[i]) / 2);
+  SH.plan = { vts, sp, step: STEP, n };
+  SH.vWin = shV(win.dur); SH.vPhase = shV(SH.tPhase); SH.vBoard = SH.vWin + 2.5;
+  SH.vEnd = Math.max(vts[n - 1] + Math.max(2.5, Math.min(6, SH.len - vts[n - 1])), SH.vBoard + 3.5);
+  SH.vt = 0; RP.t = 0; cam.snap = true;
+
+  // The words on screen.
+  const d = new Date(RP.day + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  $("shHead").innerHTML = `<small>THE DAILY SWING</small><b>Hole #${holeNumber(RP.day)} · ${d} · ${RP.total} ${RP.total === 1 ? "try" : "tries"}</b>`;
+  for (const r of SH.top) {
+    r.shTag = document.createElement("div"); r.shTag.className = "shTag" + (r.rank === 1 ? " gold" : "");
+    r.shTag.style.borderColor = r.rank === 1 ? "#ffffff" : r.col;
+    r.shTag.innerHTML = `${r.rank === 1 ? SH_CROWN : ""}<span class="rk">#${r.rank}</span><span class="nm">${shEsc(r.name)}</span><span class="tm"></span>`;
+    $("shTags").append(r.shTag);
+  }
+  $("shBoard").innerHTML = "<h3>TOP 5</h3>" + SH.top.map((r) =>
+    `<div class="shRow${r.rank === 1 ? " gold" : ""}"><span class="rk">${r.rank === 1 ? SH_CROWN : r.rank}</span><i style="background:${r.col}"></i><span class="nm">${shEsc(r.name)}</span><span class="tm">${shSec(r.score)}</span></div>`).join("");
+  SH.rows = [...$("shBoard").querySelectorAll(".shRow")];
+}
+// Video time to replay time, and back.
+function shT(vt) {
+  const P = SH.plan;
+  if (!P) return 0;
+  const { vts, step, n } = P;
+  if (vt <= 0) return 0;
+  if (vt >= vts[n - 1]) return (n - 1) * step;
+  let lo = 0, hi = n - 1;
+  while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (vts[mid] <= vt) lo = mid; else hi = mid; }
+  return (lo + (vt - vts[lo]) / (vts[hi] - vts[lo])) * step;
+}
+function shV(T) {
+  const { vts, step, n } = SH.plan, f = Math.max(0, Math.min(n - 1, T / step)), i = Math.min(n - 2, Math.floor(f));
+  return lerp(vts[i], vts[i + 1], f - i);
+}
+// Everyone outside the Top 5 fades away once the leaders near the green. Their materials are copied first, since a
+// cart shares its materials with the game's own cart.
+function shFade(r) {
+  if (r.rank || !SH.plan) return;
+  const o = 1 - clamp01((SH.vt - SH.vPhase) / 0.9);
+  if (o <= 0.01) { r.ball.visible = r.trail.visible = r.J.root.visible = r.cart.visible = false; r.tag.style.display = "none"; }
+  if (o === r.shO) return;
+  r.shO = o;
+  if (!r.shMats) {
+    r.shMats = new Map();
+    for (const root of [r.J.root, r.cart, r.ball, r.trail]) root.traverse((m) => {
+      if (!m.material || Array.isArray(m.material)) return;
+      let mat = r.shMats.get(m.material);
+      if (!mat) { mat = root === r.ball || root === r.trail ? m.material : m.material.clone(); mat.userData.sh = { o: mat.opacity, t: mat.transparent, d: mat.depthWrite }; r.shMats.set(m.material, mat); }
+      m.material = mat;
+    });
+  }
+  for (const mat of r.shMats.values()) {
+    const b = mat.userData.sh, t = b.t || o < 1;
+    if (mat.transparent !== t) { mat.transparent = t; mat.needsUpdate = true; }
+    mat.opacity = b.o * o; mat.depthWrite = o < 1 ? false : b.d;
+  }
+}
+// The camera stays close to the action. Until the others fade it frames the field still playing, less the stragglers
+// furthest from the leaders; then the Top 5 still playing; then the pin. Along the hole is up the screen, which has
+// room in a tall frame, so mostly the width across the hole sets how far back it sits.
+function shCamera() {
+  const v = RP.view, cup = H.cup, vt = SH.vt;
+  if (!SH.plan) return;
+  const top = SH.top.filter((r) => !r.done), ux = -Math.sin(RP.base), uy = Math.cos(RP.base); // (ux, uy) points down the hole
+  let x = cup.x, y = cup.y, back = 22, height = 12, up = 0, ahead = 2;
+  if (top.length || vt < SH.vWin + 1.6) {
+    let pool = vt < SH.vPhase + 0.4 ? RP.runs.filter((r) => !r.hidden && !r.done) : top;
+    if (pool === top) { // the Top 5 still playing near the one nearest the hole; around the winning putt, near the winner
+      const byCup = top.slice().sort((a, b) => dist(a.focus.x, a.focus.y, cup.x, cup.y) - dist(b.focus.x, b.focus.y, cup.x, cup.y));
+      const lead = vt > SH.vWin - 3 && vt < SH.vWin + 1.6 ? SH.win : byCup[0]; // stay on the winner for the burst
+      pool = top.filter((r) => dist(r.focus.x, r.focus.y, lead.focus.x, lead.focus.y) < 50);
+      if (!pool.includes(lead)) pool.push(lead);
+    }
+    if (pool.length > 6) { // leave out the 20% furthest behind
+      pool = pool.slice().sort((a, b) => dist(a.focus.x, a.focus.y, cup.x, cup.y) - dist(b.focus.x, b.focus.y, cup.x, cup.y));
+      pool = pool.slice(0, Math.max(top.length, Math.ceil(pool.length * 0.8)));
+      for (const r of top) if (!pool.includes(r)) pool.push(r);
+    }
+    let lo = Infinity, hi = -Infinity, cx = 0, cy = 0;
+    for (const r of pool) { const a = r.focus.x * ux + r.focus.y * uy; lo = Math.min(lo, a); hi = Math.max(hi, a); cx += r.focus.x / pool.length; cy += r.focus.y / pool.length; }
+    let across = 0;
+    for (const r of pool) {
+      across = Math.max(across, Math.abs((r.focus.x - cx) * uy - (r.focus.y - cy) * ux));
+      up = Math.max(up, r.focus.z - heightAt(H, r.focus.x, r.focus.y) - 6); // a ball high in the air
+    }
+    const mid = lo + (hi - lo) * 0.42, along = hi - lo, off = mid - (cx * ux + cy * uy); // a little nearer the back of the pack
+    x = cx + ux * off; y = cy + uy * off;
+    back = Math.max(26, Math.min(80, 18 + Math.max(across * 1.9, along * 0.75)));
+    height = back * 0.5; ahead = 4;
+  } else { back = 26; height = 14; ahead = 13; } // everyone in: the pin, low in the frame, under the board
+  if (vt > SH.vBoard - 0.3) ahead = Math.max(ahead, back * 0.55); // with the board up, the action sits lower, under it
+  const orbit = vt > SH.vBoard ? (vt - SH.vBoard) * 0.06 : 0; // a slow turn round the pin under the board
+  Object.assign(v, { x, y, back: back * RP.zoom, height: height * RP.zoom, ahead, lift: Math.max(0, up) * 0.35, lookZ: Math.max(0, up) * 0.5, rot: RP.base + RP.orbit + orbit });
+}
+// Everything drawn over the picture: header, ring, burst, flash, board, and the controls' clock.
+function shOverlay() {
+  const vt = SH.vt, P = SH.plan;
+  if (!P) return;
+  const win = SH.win, cup = H.cup;
+  if (vt < SH.vWin) SH.popped = false;
+  else if (!SH.popped && vt < SH.vWin + 0.5) { SH.popped = true; burst(cup.x, cup.y, heightAt(H, cup.x, cup.y) + 0.4, SH_GOLDS, 80, 14); }
+  const fl = vt >= SH.vWin ? 1 - (vt - SH.vWin) / 0.8 : 0;
+  $("shFlash").style.opacity = fl > 0 ? (fl * 0.85).toFixed(3) : 0;
+  const ring = SH.halo;
+  ring.visible = vt > SH.vPhase && !win.done && win.ball.visible;
+  if (ring.visible) { const p = win.ball.position; ring.position.set(p.x, p.y, heightAt(H, p.x, p.y) + 0.15); ring.scale.setScalar(1 + Math.sin(vt * 7) * 0.12); }
+  const a = clamp01((vt - SH.vBoard) / 0.45), board = $("shBoard");
+  board.style.opacity = a.toFixed(3); board.style.transform = `translateY(${((1 - a) * -1.5).toFixed(2)}em) scale(${(0.96 + a * 0.04).toFixed(3)})`;
+  SH.top.forEach((r, i) => SH.rows[i].classList.toggle("wait", !r.done));
+  const i = Math.min(P.n - 1, Math.round(RP.t / P.step));
+  $("rpSeek").value = SH.vEnd ? Math.round((vt / SH.vEnd) * 1000) : 0;
+  $("rpTime").textContent = `${vt.toFixed(1)}s / ${SH.vEnd.toFixed(1)}s · ${vt >= P.vts[P.n - 1] ? "end" : P.sp[i].toFixed(1) + "×"}`;
+  $("rpPlay").textContent = RP.playing ? "⏸" : "▶";
+}
+// Name plates for the Top 5 only, popping in one by one once the others fade. They keep inside the safe area:
+// clear of the bottom 30% and the right-hand edge, where Shorts and TikTok put captions and buttons.
+function shTags() {
+  const vt = SH.vt, placed = [];
+  for (const r of SH.top) {
+    const el = r.shTag, s = el.style;
+    if (!el) continue;
+    const a = clamp01((vt - (SH.vPhase + 0.35 + (r.rank - 1) * 0.12)) / 0.35);
+    const f = r.focus;
+    tmp.set(f.x, f.y, f.z).applyMatrix4(camera.matrixWorldInverse);
+    const gone = r.done && vt > SH.vBoard + 0.6; // once on the board, a finished player's plate goes
+    if (!a || r.hidden || tmp.z > -0.5 || gone) { s.display = "none"; continue; }
+    tmp.set(f.x, f.y, f.z).project(camera);
+    const tm = r.done ? `✓ ${shSec(r.score)}` : "";
+    if (el.lastChild.textContent !== tm) el.lastChild.textContent = tm;
+    s.display = "flex";
+    const w = el.offsetWidth, h = el.offsetHeight;
+    let x = ((tmp.x + 1) / 2) * W, y = ((1 - tmp.y) / 2) * Hpx;
+    const right = SH.wide ? W * 0.97 : W * 0.84;
+    x = Math.max(W * 0.04 + w / 2, Math.min(right - w / 2, x));
+    const board = vt > SH.vBoard - 0.2 ? $("shBoard") : null, topY = board ? board.offsetTop + board.offsetHeight + 8 : Hpx * 0.16; // keep under the board
+    y = Math.max(topY + h, Math.min(Hpx * 0.68, y));
+    for (let k = 0; k < placed.length; k++) {
+      const [px, py, pw] = placed[k];
+      if (Math.abs(px - x) < (pw + w) / 2 + 4 && Math.abs(py - y) < h + 3) { y = py - h - 4; k = -1; } // stack plates that would overlap
+    }
+    placed.push([x, y, w]);
+    const pop = r.rank === 1 && vt >= SH.vWin && vt < SH.vWin + 0.6 ? Math.sin(((vt - SH.vWin) / 0.6) * Math.PI) * 0.35 : 0;
+    const sc = (a < 1 ? 0.6 + 0.4 * a + Math.sin(a * Math.PI) * 0.15 : 1) + pop;
+    s.opacity = a.toFixed(3);
+    s.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${sc.toFixed(3)})`;
+  }
 }
 
 // ───────────────────────── Input ─────────────────────────
@@ -2715,6 +2985,7 @@ function updateCamera(dt) {
     cam.rotTarget = cam.rot + 0.4; // slow orbit around the pin
   } else if (G.mode === "replay") {
     const v = RP.view; fx = v.x; fy = v.y; cam.back = v.back; cam.height = v.height; cam.ahead = v.ahead; cam.rotTarget = v.rot; turn = 2.5;
+    lift = v.lift || 0; lookZ = v.lookZ || 0;
   }
   if (cam.rotTarget != null && !G.aim) { // hold still while the player is aiming
     const d = Math.atan2(Math.sin(cam.rotTarget - cam.rot), Math.cos(cam.rotTarget - cam.rot));
@@ -2797,7 +3068,7 @@ function draw(dt) {
   }
   animate(dt, now);
   cartMesh.visible = G.mode !== "replay";
-  if (G.mode === "replay") { ballMesh.visible = ballShadow.visible = golferMesh.visible = false; rpTags(); }
+  if (G.mode === "replay") { ballMesh.visible = ballShadow.visible = golferMesh.visible = false; if (SH.on) shTags(); else rpTags(); }
 
   // Set pieces standing between the camera and what it follows fade out of the way; sails turn, flags flap.
   for (const f of H.fades) {
@@ -2881,5 +3152,5 @@ requestAnimationFrame(frame);
 
 // For testing and tuning from the browser console, on a developer's own machine only. The live site must not
 // offer this: it would let anyone end a round or change the rules from the console.
-if (["localhost", "127.0.0.1"].includes(location.hostname)) window.__dp = { finish, G, TUNE, cam, QUALITY, onBridge, simulate, generateHole, terrainAt, heightAt, hole: () => H, shoot, Replays, RP,
+if (["localhost", "127.0.0.1"].includes(location.hostname)) window.__dp = { finish, G, TUNE, cam, QUALITY, onBridge, simulate, generateHole, terrainAt, heightAt, hole: () => H, shoot, Replays, RP, SH, shT, frame,
   holeType, fairD, inWater, solidHit, onLoop, loopGround, loopLen, stepPhysics, launch, loadHole, begin, stepCart };
