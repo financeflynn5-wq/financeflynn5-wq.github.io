@@ -92,6 +92,10 @@ const WEATHER = {
 // Holes before TYPES_FROM are the first design (one recipe, a gentle S-curve) and must never change: their leaderboards
 // and replays were played on them. From TYPES_FROM on, each day is one of several hole types, with set pieces on it.
 const TYPES_FROM = "2026-12-05";
+// From LOOP_FIX_FROM on, a loop-the-loop runs straight down the fairway, square across its creek, with its track level
+// with the banks (before, it sat at an angle down in the creek bed, its run-up buried in the banks). Earlier days keep
+// the old loop, so their replays still line up. A practice hole always gets the new one.
+const LOOP_FIX_FROM = "2026-12-08";
 const isDate = (s) => /^\d{4}-\d\d-\d\d$/.test(s);
 function generateHole(seed) {
   const H = isDate(seed) && seed < TYPES_FROM && !urlArg("type") && !urlArg("pieces") ? classicHole(seed) : typedHole(seed); // a link asking for a type or pieces gets them on any day
@@ -427,16 +431,20 @@ function typedHole(seed) {
   // A creek right across the hole that the cart can only cross through a loop-the-loop.
   const range = type === "dogleg" ? [110, firstLeg - 25] : type === "classic" || type === "long" ? [P.len * 0.3, P.len * 0.55] : type === "island" ? [P.len * 0.3, P.len * 0.48] : null;
   if (range && range[1] > range[0] + 10 && (ask.length ? ask.includes("loop") : r() < 0.45)) {
-    const p = P.at(rand(range[0], range[1])), tilt = sign() * rand(0.45, 0.7); // at an angle, so it shows from the tee
+    const fix = !isDate(seed) || seed >= LOOP_FIX_FROM || urlArg("type") || urlArg("pieces");
+    const p = P.at(rand(range[0], range[1])), was = sign() * rand(0.45, 0.7), tilt = fix ? 0 : was; // old loops: at an angle, so they showed from the tee
     creek = { x: p.x, y: p.y, rx: 0, ry: rand(3.8, 4.6), rot: Math.atan2(p.ny, p.nx), creek: true };
     const c = Math.cos(creek.rot), s = Math.sin(creek.rot);
     creek.rx = Math.max(...[bounds.minX, bounds.maxX].flatMap((x) => [bounds.minY, bounds.maxY].map((y) => Math.abs((x - p.x) * c + (y - p.y) * s)))) + 30;
     ponds.push(creek);
-    const ux = p.tx * Math.cos(tilt) - p.ty * Math.sin(tilt), uy = p.tx * Math.sin(tilt) + p.ty * Math.cos(tilt);
-    const ls = Math.sign(ux * p.ty - uy * p.tx) || 1, E = 15, sig = 5.6; // the loop shifts its track away from the creek, toward the green
-    const L = { x: p.x, y: p.y, ux, uy, sx: -uy * ls, sy: ux * ls, E, rho: 6.5, sig };
+    const turn = (t) => [p.tx * Math.cos(t) - p.ty * Math.sin(t), p.tx * Math.sin(t) + p.ty * Math.cos(t)];
+    const [wx, wy] = turn(was), [ux, uy] = turn(tilt), wl = Math.sign(wx * p.ty - wy * p.tx) || 1, E = 15, sig = 5.6;
+    const ls = wl; // the loop shifts its track sideways as it goes round, to the same side as the old one
+    const L = { x: p.x, y: p.y, ux, uy, sx: -uy * ls, sy: ux * ls, E, rho: 6.5, sig, fix: !!fix };
     loops.push(L);
-    keep.push({ x: p.x, y: p.y, r: 24 }, { x: p.x + L.sx * sig / 2, y: p.y + L.sy * sig / 2, ux, uy, hl: E + 22, hw: sig / 2 + 5 }); // and a clear run-up at each end
+    // Room kept clear round the loop and a run-up at each end. It is still worked out from the old, angled loop, so the
+    // rest of the hole (pieces, trees, water) comes out exactly as it did before the fix.
+    keep.push({ x: p.x, y: p.y, r: 24 }, { x: p.x - wy * wl * sig / 2, y: p.y + wx * wl * sig / 2, ux: wx, uy: wy, hl: E + 22, hw: sig / 2 + 5 });
   }
   if (split) { // water between the two routes, or room for a set piece
     const { f, m, wide, tight, hw2, axis } = split, mid = axis.at((f + m) / 2);
@@ -714,7 +722,10 @@ function finishPieces(H) {
       H.corridors.push({ x: p.x, y: p.y, ux, uy, hl: D / 2, hw: Cw / 2 });
     }
   }
-  for (const l of H.loops) l.z0 = heightAt(H, l.x, l.y);
+  for (const l of H.loops) { // the track starts and ends at the height of the banks, and crosses the creek like a bridge
+    l.z0 = heightAt(H, l.x, l.y);
+    if (l.fix) for (let a = 2; a <= l.E; a += 1) for (const [aa, s] of [[-a, 0], [a, l.sig]]) l.z0 = Math.max(l.z0, heightAt(H, l.x + l.ux * aa + l.sx * s, l.y + l.uy * aa + l.sy * s) - 0.1);
+  }
   for (const b of H.boosts) b.z0 = heightAt(H, b.x, b.y);
 }
 // Where a circle at (x, y) overlaps a solid's footprint: the way out, and how far. null when it is clear.
@@ -1664,8 +1675,11 @@ function buildLoop(H, L, add, trash, kit) {
   const leg = (a, s, top) => { const z = heightAt(H, L.x + L.ux * a + L.sx * s, L.y + L.uy * a + L.sy * s) - 2; pm(g, ucyl(1, 8), blue, a, s * left, z, 0.35, 0.35, top - z); };
   // legs under the ends of the track and up the sides of the loop
   for (const [a, s] of [[-2, 0], [2, L.sig], [-L.E + 2, 0], [L.E - 2, L.sig]]) leg(a, s, L.z0 + LOOP_DECK - T);
-  leg(L.rho + T + 0.4, L.sig / 4, L.z0 + LOOP_DECK + L.rho);
-  leg(-L.rho - T - 0.4, (3 * L.sig) / 4, L.z0 + LOOP_DECK + L.rho);
+  if (L.fix) for (const [a, s] of [[-7, 0], [7, L.sig]]) leg(a, s, L.z0 + LOOP_DECK - T); // the new loop stands on legs under its track only
+  else {
+    leg(L.rho + T + 0.4, L.sig / 4, L.z0 + LOOP_DECK + L.rho);
+    leg(-L.rho - T - 0.4, (3 * L.sig) / 4, L.z0 + LOOP_DECK + L.rho);
+  }
   add(g);
 }
 function showTree(o, shown) {
@@ -2236,8 +2250,17 @@ function stepCart(dt) {
     } else if (!on && c.pad === p) c.pad = null;
   }
   for (const L of H.loops) { // drive onto either end of a loop's track, facing along it, and the loop takes over
-    const dx = c.x - L.x, dy = c.y - L.y, a = dx * L.ux + dy * L.uy, s = dx * L.sx + dy * L.sy, head = Math.cos(c.a) * L.ux + Math.sin(c.a) * L.uy;
+    const dx = c.x - L.x, dy = c.y - L.y, a = dx * L.ux + dy * L.uy, head = Math.cos(c.a) * L.ux + Math.sin(c.a) * L.uy;
+    let s = dx * L.sx + dy * L.sy;
     if (c.v < 3) continue;
+    if (L.fix) { // the new loop draws a cart that heads for either end of its track onto the line, so it rides in smoothly
+      const end = head > 0.5 && a > -L.E - 16 && a < -L.E + 6 && Math.abs(s) < 6 ? 0 : head < -0.5 && a < L.E + 16 && a > L.E - 6 && Math.abs(s - L.sig) < 6 ? L.sig : null;
+      if (end !== null) {
+        const k = Math.min(1, dt * 6), d = (end - s) * k, want = Math.atan2(L.uy, L.ux) + (head < 0 ? Math.PI : 0);
+        c.x += L.sx * d; c.y += L.sy * d; s += d;
+        c.a += Math.atan2(Math.sin(want - c.a), Math.cos(want - c.a)) * k;
+      }
+    }
     if (a > -L.E - 2 && a < -L.E + 8 && Math.abs(s) < 3.2 && head > 0.6) c.loop = { L, u: Math.max(0, a + L.E), dir: 1 };
     else if (a < L.E + 2 && a > L.E - 8 && Math.abs(s - L.sig) < 3.2 && head < -0.6) c.loop = { L, u: loopLen(L) - Math.max(0, L.E - a), dir: -1 };
     if (c.loop) { toast("Loop-the-loop!"); return stepLoop(0); }
