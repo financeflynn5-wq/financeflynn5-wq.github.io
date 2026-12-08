@@ -2909,9 +2909,14 @@ function shTags() {
     x = Math.max(W * 0.04 + w / 2, Math.min(right - w / 2, x));
     const board = vt > SH.vBoard - 0.2 ? $("shBoard") : null, topY = board ? board.offsetTop + board.offsetHeight + 8 : Hpx * 0.16; // keep under the board
     y = Math.max(topY + h, Math.min(Hpx * 0.68, y));
+    let down = false; // stack plates that would overlap: upwards, or downwards if that would run into the board
     for (let k = 0; k < placed.length; k++) {
       const [px, py, pw] = placed[k];
-      if (Math.abs(px - x) < (pw + w) / 2 + 4 && Math.abs(py - y) < h + 3) { y = py - h - 4; k = -1; } // stack plates that would overlap
+      if (Math.abs(px - x) < (pw + w) / 2 + 4 && Math.abs(py - y) < h + 3) {
+        y = down ? py + h + 4 : py - h - 4;
+        if (!down && y < topY + h) { down = true; y = py + h + 4; }
+        k = -1;
+      }
     }
     placed.push([x, y, w]);
     const pop = r.rank === 1 && vt >= SH.vWin && vt < SH.vWin + 0.6 ? Math.sin(((vt - SH.vWin) / 0.6) * Math.PI) * 0.35 : 0;
