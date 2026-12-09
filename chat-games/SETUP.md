@@ -36,7 +36,7 @@ You do this once. It takes about 15 minutes.
 1. In Discord, turn on Developer Mode (User Settings, Advanced). Right-click `#game-ideas` and
    **Copy Channel ID**.
 2. In this repo on GitHub: Settings, Secrets and variables, Actions.
-   - **Secrets** tab, **New repository secret**: name `DISCORD_BOT_TOKEN`, value the bot token.
+   - **Secrets** tab, **New repository secret**: name `CHAT_GAME`, value the bot token.
    - **Variables** tab, **New repository variable**: name `DISCORD_CHANNEL_ID`, value the channel id.
 3. Test it: Actions tab, **Collect chat game ideas**, **Run workflow**. Leave the date blank for yesterday,
    or type a date like `2026-12-08`. A file should appear in `chat-games/ideas/`.
