@@ -96,3 +96,29 @@ REPLAY_CODE=... node daily-swing/tools/record-replay.cjs --date 2026-12-07 --for
 
 Other options: `--len 32`, `--fps 30`, `--speed 2` (stream), `--workers 4`, and `--stills 2,10,20` to save a few
 pictures to check a cut before rendering the whole thing. A 32 second Short takes roughly 15 to 25 minutes on 4 cores.
+
+## Sound for Shorts
+
+`tools/short-audio.py` (Python 3 with numpy, and ffmpeg) does the sound for a Short:
+
+```sh
+# The recorder prints the length and the moments, e.g. "32.1 s" and "others fade at 14.2 s, winning putt at 19.0 s".
+python3 daily-swing/tools/short-audio.py music --len 32.1 --win 19.0 --phase 14.2 --seed 2026-12-07 --out music.wav
+python3 daily-swing/tools/short-audio.py takes --vo recording.m4a --model sherpa-onnx-whisper-small.en --out takes.json
+python3 daily-swing/tools/short-audio.py mix --video shorts.mp4 --music music.wav --vo recording.m4a --clips clips.json --out final.mp4
+python3 daily-swing/tools/short-audio.py review --video final.mp4 --out review.mp4
+```
+
+- **music** writes an original arcade/chiptune track for that Short: soft, rounded tones (no harsh highs), about
+  132 to 146 BPM, a build as the leaders reach the green, a victory fanfare exactly on the winning putt and a lighter
+  loop under the Top 5 board that fades out at the end. Each `--seed` gives a new tune in the same style, so use the day.
+  It comes out at -14 LUFS, loud enough to post as it is.
+- **takes** splits a voiceover recording at its pauses and writes what each take says, with its start and end, using
+  Whisper through sherpa-onnx (`pip install sherpa-onnx`; the model is on the sherpa-onnx GitHub releases page under
+  `asr-models`, see `takes --help`). It also works on a finished MP4, to check every line can still be heard.
+- **mix** cuts the chosen takes out of the recording and places them: `clips.json` is a list like
+  `[{"from": 32.7, "to": 36.9, "at": 15.2, "line": "And Bubbleboy takes first place"}]` (seconds in the recording,
+  and where the take starts in the video). The voice goes to -15 LUFS, the music sits about level with it with light
+  ducking and a small dip around 1 kHz, and the whole mix ends at -14 LUFS. `--music-db`, `--duck` and `--pocket` change
+  the balance.
+- **review** makes a 720-wide copy under 9 MB, small enough to upload to Gemini for a review.
