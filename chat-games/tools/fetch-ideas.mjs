@@ -88,6 +88,7 @@ const ideas = [];
 for (const m of msgs) {
   if (m.author?.bot || m.webhook_id) continue;
   if (m.type !== 0 && m.type !== 19) continue; // normal messages and replies only
+  if (m.pinned) continue; // pinned messages are channel instructions, not ideas
   const text = redact(clean(m));
   if (!text || DROP.some((re) => re.test(text))) continue;
   ideas.push({ name: (m.member?.nick || m.author.global_name || m.author.username || "someone").slice(0, 40), text: text.slice(0, MAX_IDEA) });
