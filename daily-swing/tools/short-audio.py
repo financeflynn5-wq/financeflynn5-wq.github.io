@@ -2,7 +2,7 @@
 """Sound and review copies for Daily Swing Shorts (see REPLAYS.md, "Sound for Shorts").
 
   music   An original arcade/chiptune track timed to one Short: it starts with the tee-off, builds as the leaders
-          reach the green, hits a victory fanfare on the winning putt and drops to a lighter loop under the Top 5
+          reach the green, hits a victory fanfare on the winning putt and drops to a lighter loop under the Top
           board. Every --seed (use the day) gives a new tune in the same style: soft rounded tones, no harsh highs.
   takes   Splits a voiceover recording into its spoken takes and writes what each one says (speech to text).
   mix     Lays chosen takes over the music at given times, ducks the music a little under the voice, and makes the
@@ -277,7 +277,7 @@ def compose(len_s, win, phase, seed, bpm_target=None, key=None):
         note(buf["harm"], "harm", mstep(p + 7, root) - 12, t_of(fb), 12 * s16, 0.16)
     hit(buf["crash"], kit["crash"], t_of(fb), 0.5)
 
-    # Outro under the Top 5 board: a light arpeggio and a few long lead notes, fading out.
+    # Outro under the Top board: a light arpeggio and a few long lead notes, fading out.
     for b in range(fb + 1, total_bars):
         ch = triad(chords[b])
         arp = [mstep(s, root) for s in range(-3, 12) if s % 7 in ch][:6]

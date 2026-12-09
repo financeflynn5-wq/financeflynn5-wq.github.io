@@ -3,9 +3,10 @@
 //
 //   node daily-swing/tools/record-replay.cjs --date 2026-12-07 --format shorts --out shorts.mp4
 //
-// --format shorts  9:16, 1080x1920, about 32 s: speed-ramped, Top 5 name plates, winner spotlight, Top 5 board (?replay&shorts)
+// --format shorts  9:16, 1080x1920, about 32 s: speed-ramped, Top 3 name plates, winner spotlight, Top 3 board (?replay&shorts)
 // --format stream  16:9, 1920x1080, every round at real speed with name tags, like the interactive viewer
 // --len 32         Shorts length in seconds (15 to 90)        --fps 60      frames per second (Shorts default 60, stream 30)
+// --top 3          how many players the Short names (1 to 5)
 // --speed 1        stream playback speed                       --workers 4   browsers rendering at once
 // --stills 2,10,20 only save pictures at these seconds (PNG files next to --out), to check a cut quickly
 // --rows file.json the day's rounds, as get_replays returns them. Without it the rounds are fetched with the
@@ -27,6 +28,7 @@ const format = arg("format", "shorts");
 if (!["shorts", "stream"].includes(format)) throw new Error("--format is shorts or stream");
 const shorts = format === "shorts";
 const fps = +arg("fps", shorts ? 60 : 30), len = +arg("len", 32), speed = +arg("speed", 1), workers = Math.max(1, +arg("workers", 4));
+const top = Math.max(1, Math.min(5, Math.round(+arg("top", 3)) || 3));
 const out = path.resolve(arg("out", `daily-swing-${shorts ? "shorts" : "replay"}-${date}.mp4`));
 const [VW, VH] = shorts ? [1080, 1920] : [1920, 1080];
 const WARM = 2; // seconds rendered unseen before each worker's first frame, so the camera has settled
@@ -75,7 +77,7 @@ async function openPage(browser, port, data) {
     route.fulfill({ status: 200, contentType: "application/json", body });
   });
   // The passcode in this link is a stand-in: the rounds come from the route above.
-  const q = `replay=local-render&date=${date}&rec&q=high` + (shorts ? `&shorts&len=${len}` : "");
+  const q = `replay=local-render&date=${date}&rec&q=high` + (shorts ? `&shorts&len=${len}&top=${top}` : "");
   await page.goto(`http://127.0.0.1:${port}/daily-swing/?${q}`);
   await page.waitForFunction(() => window.__dp && window.__dp.RP.runs.length > 0 && (!window.__dp.SH.on || window.__dp.SH.plan), null, { timeout: 60000 });
   for (let i = 0; i < 20; i++) await page.evaluate((ms) => window.__step(ms), i); // let textures and shaders settle

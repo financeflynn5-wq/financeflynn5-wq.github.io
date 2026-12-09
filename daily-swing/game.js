@@ -957,12 +957,13 @@ const QUALITY = (() => {
 })();
 const HI = QUALITY === "high";
 // Shorts mode for the replay viewer (?replay&shorts): a 9:16 frame for YouTube Shorts and TikTok, a ramped speed so the day
-// fits in about half a minute, and a Top 5 finish. &shorts=wide does the same in the full window. &len=32 sets the length.
+// fits in about half a minute, and a Top 3 finish. &shorts=wide does the same in the full window. &len=32 sets the length,
+// &top=5 shows a Top 5 instead (1 to 5).
 // &rec is for the recording script (tools/record-replay.mjs): no controls, and the script moves the clock itself.
 const SH = (() => {
   const q = new URLSearchParams(location.search), on = q.has("replay") && q.has("shorts");
   return { on, wide: on && q.get("shorts") === "wide", rec: q.has("rec"), len: Math.max(15, Math.min(90, +q.get("len") || 32)),
-    vt: 0, vEnd: 0, plan: null, top: [], popped: false };
+    topN: Math.max(1, Math.min(5, Math.round(+q.get("top")) || 3)), vt: 0, vEnd: 0, plan: null, top: [], popped: false };
 })();
 const $ = (id) => document.getElementById(id);
 const canvas = $("c");
@@ -2704,10 +2705,11 @@ function rpInit() {
 }
 
 // ───────────────────────── Replays: Shorts mode ─────────────────────────
-// ?replay&shorts. Everyone tees off together with no name tags. As the leaders near the green, everyone outside the Top 5
-// fades away and the Top 5 get name plates; the winner has a gold plate, a gold ring and a bright trail, and a gold burst
-// when their putt drops. 2.5 s later a Top 5 board comes up. The speed ramps so the whole thing lasts about SH.len seconds:
-// real speed for the tee-off, carts bunched up on bridges and loops, and the Top 5's putts; quicker everywhere else.
+// ?replay&shorts. Everyone tees off together with no name tags. As the leaders near the green, everyone outside the Top 3
+// (&top=N for another size, up to 5) fades away and the Top 3 get name plates; the winner has a gold plate, a gold ring
+// and a bright trail, and a gold burst when their putt drops. 2.5 s later a Top 3 board comes up. The speed ramps so the
+// whole thing lasts about SH.len seconds: real speed for the tee-off, carts bunched up on bridges and loops, and the
+// Top 3's putts; quicker everywhere else. A smaller top ends sooner, so it needs less speeding up.
 // Everything on screen is worked out from the video clock SH.vt, so a recording can jump to any frame.
 const SH_GOLD = "#ffd23f", SH_GOLDS = ["#ffd23f", "#fff2a8", "#ffb81c", "#ffffff"];
 const SH_CROWN = '<svg viewBox="0 0 24 18" aria-hidden="true"><path d="M2 16h20l1.5-12-6.5 5-5-8-5 8L.5 4z" fill="#ffd23f" stroke="#7a5200" stroke-width="1.4" stroke-linejoin="round"/></svg>';
@@ -2742,13 +2744,13 @@ function shPrepare() {
   shReset();
   const cup = H.cup, shown = RP.runs.filter((r) => !r.hidden);
   if (!shown.length) return;
-  // The Top 5 is each player's single best round. Runs come fastest first; a player is their name in any capitals.
+  // The Top 3 (SH.topN) is each player's single best round. Runs come fastest first; a player is their name in any capitals.
   const seen = new Set();
   for (const r of RP.runs) {
     const k = shKey(r.name);
     if (seen.has(k)) continue;
     seen.add(k);
-    if (SH.top.length < 5) { r.rank = SH.top.length + 1; r.hidden = false; SH.top.push(r); }
+    if (SH.top.length < SH.topN) { r.rank = SH.top.length + 1; r.hidden = false; SH.top.push(r); }
   }
   const all = RP.runs.filter((r) => !r.hidden), win = (SH.win = SH.top[0]);
   // The winner: a brighter ball and a longer, pale gold trail.
@@ -2769,7 +2771,7 @@ function shPrepare() {
   for (let i = 0; i < n; i++) {
     const T = i * STEP;
     if (T < 380) { slow[i] = 1; continue; } // the tee-off
-    if (SH.top.some((r, j) => T >= putts[j] - 50 && T <= r.dur + 60)) { slow[i] = 1; continue; } // a Top 5 putt
+    if (SH.top.some((r, j) => T >= putts[j] - 50 && T <= r.dur + 60)) { slow[i] = 1; continue; } // a Top 3 putt
     const carts = [];
     for (const r of T < SH.tPhase ? all : SH.top) {
       if (T >= r.dur) continue;
@@ -2811,7 +2813,7 @@ function shPrepare() {
     r.shTag.innerHTML = `${r.rank === 1 ? SH_CROWN : ""}<span class="rk">#${r.rank}</span><span class="nm">${shEsc(r.name)}</span><span class="tm"></span>`;
     $("shTags").append(r.shTag);
   }
-  $("shBoard").innerHTML = "<h3>TOP 5</h3>" + SH.top.map((r) =>
+  $("shBoard").innerHTML = `<h3>TOP ${SH.top.length}</h3>` + SH.top.map((r) =>
     `<div class="shRow${r.rank === 1 ? " gold" : ""}"><span class="rk">${r.rank === 1 ? SH_CROWN : r.rank}</span><i style="background:${r.col}"></i><span class="nm">${shEsc(r.name)}</span><span class="tm">${shSec(r.score)}</span></div>`).join("");
   SH.rows = [...$("shBoard").querySelectorAll(".shRow")];
 }
@@ -2830,7 +2832,7 @@ function shV(T) {
   const { vts, step, n } = SH.plan, f = Math.max(0, Math.min(n - 1, T / step)), i = Math.min(n - 2, Math.floor(f));
   return lerp(vts[i], vts[i + 1], f - i);
 }
-// Everyone outside the Top 5 fades away once the leaders near the green. Their materials are copied first, since a
+// Everyone outside the Top 3 fades away once the leaders near the green. Their materials are copied first, since a
 // cart shares its materials with the game's own cart.
 function shFade(r) {
   if (r.rank || !SH.plan) return;
@@ -2854,7 +2856,7 @@ function shFade(r) {
   }
 }
 // The camera stays close to the action. Until the others fade it frames the field still playing, less the stragglers
-// furthest from the leaders; then the Top 5 still playing; then the pin. Along the hole is up the screen, which has
+// furthest from the leaders; then the Top 3 still playing; then the pin. Along the hole is up the screen, which has
 // room in a tall frame, so mostly the width across the hole sets how far back it sits.
 function shCamera() {
   const v = RP.view, cup = H.cup, vt = SH.vt;
@@ -2863,7 +2865,7 @@ function shCamera() {
   let x = cup.x, y = cup.y, back = 22, height = 12, up = 0, ahead = 2;
   if (top.length || vt < SH.vWin + 1.6) {
     let pool = vt < SH.vPhase + 0.4 ? RP.runs.filter((r) => !r.hidden && !r.done) : top;
-    if (pool === top) { // the Top 5 still playing near the one nearest the hole; around the winning putt, near the winner
+    if (pool === top) { // the Top 3 still playing near the one nearest the hole; around the winning putt, near the winner
       const byCup = top.slice().sort((a, b) => dist(a.focus.x, a.focus.y, cup.x, cup.y) - dist(b.focus.x, b.focus.y, cup.x, cup.y));
       const onWin = vt > SH.vWin - 3 && vt < SH.vWin + 1.6; // stay on the winner's ball, then the cup, for the burst
       const lead = onWin ? (SH.win.done ? { focus: { x: cup.x, y: cup.y, z: heightAt(H, cup.x, cup.y) + 3 } } : SH.win) : byCup[0];
@@ -2910,7 +2912,7 @@ function shOverlay() {
   $("rpTime").textContent = `${vt.toFixed(1)}s / ${SH.vEnd.toFixed(1)}s · ${vt >= P.vts[P.n - 1] ? "end" : P.sp[i].toFixed(1) + "×"}`;
   $("rpPlay").textContent = RP.playing ? "⏸" : "▶";
 }
-// Name plates for the Top 5 only, popping in one by one once the others fade. They keep inside the safe area:
+// Name plates for the Top 3 only, popping in one by one once the others fade. They keep inside the safe area:
 // clear of the bottom 30% and the right-hand edge, where Shorts and TikTok put captions and buttons.
 function shTags() {
   const vt = SH.vt, placed = [];
