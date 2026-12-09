@@ -74,12 +74,13 @@ for YouTube Shorts and TikTok. The ordinary viewer is unchanged without `&shorts
 - **Frame:** 9:16 in the middle of the window. The header (Hole #, date, number of tries) sits at the top centre.
   Nothing is drawn in the bottom 30% or at the right-hand edge, where Shorts and TikTok put captions and buttons.
   The controls hide until you move the mouse or tap; **R** starts again, **space** pauses.
-- **Story:** everyone tees off with no name tags. When the leaders get near the green, everyone outside the Top 5 fades
-  out and the Top 5 get name plates. The Top 5 is each player's single best round (names match in any capitals).
+- **Story:** everyone tees off with no name tags. When the leaders get near the green, everyone outside the Top 3 fades
+  out and the Top 3 get name plates. The Top 3 is each player's single best round (names match in any capitals).
   The winner has a gold plate with a crown, a gold ring and a bright trail, and a gold burst when their putt drops.
-  2.5 seconds later a Top 5 board comes up and stays to the end.
+  2.5 seconds later a Top 3 board comes up and stays to the end. `&top=5` names a Top 5 instead (1 to 5); slow 4th
+  and 5th players make the clip longer, since every named player's putt plays at real speed.
 - **Speed:** real speed for the first ~4 seconds, for carts bunched up (above all on bridges and loops) and for the
-  Top 5's putts; 2.5x to 4x for flights and open driving, chosen so the whole clip lands near the length asked for.
+  Top 3's putts; 2.5x to 4x for flights and open driving, chosen so the whole clip lands near the length asked for.
   `&len=40` asks for 40 seconds (15 to 90). The time readout shows the current speed.
 - `&shorts=wide` does the same in the full window (16:9), for a highlight cut on stream.
 
@@ -111,7 +112,7 @@ python3 daily-swing/tools/short-audio.py review --video final.mp4 --out review.m
 
 - **music** writes an original arcade/chiptune track for that Short: soft, rounded tones (no harsh highs), about
   132 to 146 BPM, a build as the leaders reach the green, a victory fanfare exactly on the winning putt and a lighter
-  loop under the Top 5 board that fades out at the end. Each `--seed` gives a new tune in the same style, so use the day.
+  loop under the Top board that fades out at the end. Each `--seed` gives a new tune in the same style, so use the day.
   It comes out at -14 LUFS, loud enough to post as it is.
 - **takes** splits a voiceover recording at its pauses and writes what each take says, with its start and end, using
   Whisper through sherpa-onnx (`pip install sherpa-onnx`; the model is on the sherpa-onnx GitHub releases page under
