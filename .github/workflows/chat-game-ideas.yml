@@ -29,7 +29,7 @@ jobs:
           node-version: 20
       - name: Read the idea channel
         env:
-          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_BOT_TOKEN: ${{ secrets.CHAT_GAME }}
           DISCORD_CHANNEL_ID: ${{ vars.DISCORD_CHANNEL_ID }}
           IDEA_DATE: ${{ github.event.inputs.date }}
         run: node chat-games/tools/fetch-ideas.mjs

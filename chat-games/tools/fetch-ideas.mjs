@@ -2,7 +2,7 @@
 // chat-games/ideas/YYYY-MM-DD.json for the daily game build.
 //
 // Runs in GitHub Actions (see .github/workflows/chat-game-ideas.yml). Needs:
-//   DISCORD_BOT_TOKEN   repository secret: the read-only bot's token
+//   DISCORD_BOT_TOKEN   the read-only bot's token (from the CHAT_GAME repository secret)
 //   DISCORD_CHANNEL_ID  repository variable: the idea channel's id
 //   IDEA_DATE           optional: which New York date to read (default: yesterday)
 //
@@ -18,7 +18,7 @@ const MAX_IDEA = 1500; // longer posts are cut to this length
 const MAX_IDEAS = 500;
 
 if (!TOKEN || !/^\d{15,21}$/.test(CHANNEL || "")) {
-  console.error("Set the DISCORD_BOT_TOKEN secret and the DISCORD_CHANNEL_ID variable first (see chat-games/SETUP.md).");
+  console.error("Set the CHAT_GAME secret and the DISCORD_CHANNEL_ID variable first (see chat-games/SETUP.md).");
   process.exit(1);
 }
 
