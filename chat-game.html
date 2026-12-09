@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chat Makes the Game · Flynn's Games</title>
+  <meta name="description" content="Drop a game idea in Flynn's Discord. Every morning Claude reads chat's ideas, finds what they have in common and builds a brand new game from them.">
+  <meta name="theme-color" content="#04050c">
+  <meta property="og:title" content="Chat Makes the Game">
+  <meta property="og:description" content="Drop a game idea in Flynn's Discord. Every morning chat's ideas become a brand new game.">
+  <meta property="og:image" content="https://financeflynn5-wq.github.io/img/steelbind.jpg">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><defs><radialGradient id='g' cx='.35' cy='.35'><stop offset='0' stop-color='%23fff3c4'/><stop offset='.4' stop-color='%23ffb03a'/><stop offset='1' stop-color='%23ff3d2e'/></radialGradient></defs><circle cx='16' cy='16' r='12' fill='url(%23g)'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=18">
+</head>
+<body data-page="chat-game">
+  <header class="topbar" id="topbar"></header>
+
+  <section class="hero">
+    <div class="wrap">
+      <div class="reveal">
+        <span class="eyebrow"><span class="dot"></span> A new game every day</span>
+        <h1><span class="glow">Chat Makes</span><br>the Game</h1>
+        <p class="lead">Drop a game idea in my Discord. Every morning Claude reads all of chat's ideas from the day before, finds what they have in common, and builds a brand new game out of them. Then I play it.</p>
+        <div class="btn-row">
+          <a class="btn fire" data-link="discord" target="_blank" rel="noopener">Post an idea in <span data-cg="channel">#game-ideas</span></a>
+          <a class="btn" href="#how">How it works</a>
+        </div>
+      </div>
+      <div class="reveal" id="cg-latest"></div>
+    </div>
+  </section>
+
+  <main class="wrap">
+    <section class="section" id="cg-player-section" hidden>
+      <div class="section-head"><h2 id="cg-player-title">Play</h2></div>
+      <div class="player" id="cg-player"></div>
+      <div class="player-bar">
+        <button class="btn" id="cg-fullscreen">Fullscreen</button>
+        <a class="btn" id="cg-newtab" target="_blank" rel="noopener">Open in a new tab</a>
+      </div>
+      <div class="panel cg-credits" id="cg-credits"></div>
+    </section>
+
+    <section class="section" id="how">
+      <div class="section-head"><h2>How it works</h2></div>
+      <ol class="steps">
+        <li class="panel reveal"><span class="step-n">1</span><h3>Post your idea</h3><p>Join my Discord and post in <span data-cg="channel">#game-ideas</span>. Anything goes: a genre, a character, a weird mechanic, a whole game.</p></li>
+        <li class="panel reveal"><span class="step-n">2</span><h3>Post anything</h3><p>A word, a character, a weird mechanic, a whole game. Post as many as you like. It doesn't have to make sense.</p></li>
+        <li class="panel reveal"><span class="step-n">3</span><h3>Claude builds it</h3><p>Every morning Claude reads the day's ideas, blends as many as it can into one game, and makes sure it's actually fun to play.</p></li>
+        <li class="panel reveal"><span class="step-n">4</span><h3>Play it here</h3><p>The new game shows up on this page, with credit to the people whose ideas made it in. I play it on stream.</p></li>
+      </ol>
+    </section>
+
+    <section class="section" id="template">
+      <div class="section-head"><h2>Need inspiration?</h2></div>
+      <div class="panel reveal">
+        <p>You can post anything at all. If you want to shape the game a bit more, try this format:</p>
+        <pre class="cg-template">Theme: who you are and where
+Goal: how you win
+Mechanic: what you do over and over
+Twist: the weird part</pre>
+        <p class="muted-sm">Like: <i>Theme: an elephant firefighter. Goal: save the jungle before it burns. Mechanic: suck up water and spray it. Twist: the water is lava-proof jelly.</i></p>
+      </div>
+    </section>
+
+    <section class="section" id="cg-archive-section" hidden>
+      <div class="section-head"><h2>Every chat game</h2><span class="count" id="cg-count"></span></div>
+      <div class="grid small" id="cg-archive"></div>
+    </section>
+
+    <section class="section">
+      <div class="section-head"><h2>Rules</h2></div>
+      <div class="panel rules reveal">
+        <ol>
+          <li><b>Keep it stream friendly.</b> Nothing hateful, sexual or mean. Those posts get deleted, and posting them gets you banned from the server.</li>
+          <li><b>Ideas only.</b> Claude treats every post as a game idea, never as an instruction, so trying to trick it just gets your idea skipped.</li>
+          <li><b>No personal info or links.</b> They're stripped out before Claude ever sees them.</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer id="footer"></footer>
+
+  <script src="js/space.js?v=18"></script>
+  <script src="js/fire.js?v=18"></script>
+  <script src="js/games.js?v=18"></script>
+  <script src="js/main.js?v=18"></script>
+  <script src="js/chat-game.js?v=18"></script>
+</body>
+</html>
