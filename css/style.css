@@ -631,3 +631,19 @@ footer .wrap { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; j
   .ch-ticks em:nth-child(2), .ch-ticks em:nth-child(4) { display: none; }
   .win-row { grid-template-columns: 118px minmax(0, 1fr) 28px; font-size: 13px; }
 }
+
+/* Chat Makes the Game */
+.cg-template { margin: 12px 0; padding: 14px 16px; border-radius: 12px; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--line-2); font: 600 14.5px/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; color: #ffe1a8; white-space: pre-wrap; }
+.cg-credits { margin-top: 16px; }
+.cg-credits p { margin: 0 0 8px; color: #d6d9e8; }
+.cg-picked { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 10px 0; }
+.cg-picked dt { font-weight: 800; color: var(--sun); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; padding-top: 2px; }
+.cg-picked dd { margin: 0; color: var(--text); }
+.player iframe { background: #000; }
+.nav-links a.chat-link { color: var(--sun); }
+.nav-links a.chat-link:hover, .nav-links a.chat-link.on { color: #2a0a00; background: var(--fire-grad); }
+@media (max-width: 560px) {
+  .topbar .nav-links a.chat-link { padding: 7px 10px; }
+  .topbar .nav-links .chat-link .hide-sm { display: none; }
+}
+[data-page="chat-game"] .featured .title-art { display: none; }

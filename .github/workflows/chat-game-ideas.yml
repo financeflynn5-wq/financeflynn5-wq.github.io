@@ -1,0 +1,43 @@
+name: Collect chat game ideas
+
+# Every morning, save yesterday's ideas from the Discord idea channel to
+# chat-games/ideas/YYYY-MM-DD.json. The daily game build reads that file.
+on:
+  schedule:
+    - cron: "15 9 * * *" # 4:15 AM New York in winter, 5:15 AM in summer
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "New York date to collect, like 2026-12-08 (blank = yesterday)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: chat-game-ideas
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Read the idea channel
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.CHAT_GAME }}
+          DISCORD_CHANNEL_ID: ${{ vars.DISCORD_CHANNEL_ID }}
+          IDEA_DATE: ${{ github.event.inputs.date }}
+        run: node chat-games/tools/fetch-ideas.mjs
+      - name: Save the ideas
+        run: |
+          git config user.name "chat-game-ideas"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add chat-games/ideas
+          if git diff --cached --quiet; then echo "Nothing new."; exit 0; fi
+          git commit -m "Chat game ideas for $(ls -t chat-games/ideas | head -1 | sed 's/.json//')"
+          git push

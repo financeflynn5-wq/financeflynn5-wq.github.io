@@ -71,6 +71,7 @@
         <a class="brand" href="./"><span class="logo" aria-hidden="true"></span><span>${esc(first)}</span>${rest.length ? `<span class="brand-rest"> ${esc(rest.join(" "))}</span>` : ""}</a>
         <nav class="nav-links">
           <a href="./#games" class="hide-sm">Games</a>
+          <a href="chat-game.html" class="chat-link${document.body.dataset.page === "chat-game" ? " on" : ""}">Chat<span class="hide-sm"> Game</span></a>
           <a href="benchmark.html" class="bench-link${document.body.dataset.page === "benchmark" ? " on" : ""}"><span class="hide-sm">BattleBot </span>Benchmark</a>
           ${socialLinks("")}
         </nav>
