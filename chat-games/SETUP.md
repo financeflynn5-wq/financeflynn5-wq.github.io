@@ -15,14 +15,9 @@ You do this once. It takes about 15 minutes.
    and **Block mention spam**, and add any words you want blocked.
 4. Pin a message like this:
 
-   > Post a game idea here! Every morning Claude builds a game from yesterday's ideas.
-   > Best format:
-   > Theme: who you are and where
-   > Goal: how you win
-   > Mechanic: what you do over and over
-   > Twist: the weird part
-   > React 👍 to ideas you like. Votes pick the winner when ideas clash.
-   > Posts in a row from the same person count as one idea, so let someone else go first.
+   > Post a game idea here! Anything goes: a word, a character, a mechanic, a whole game.
+   > Every morning Claude blends yesterday's ideas into a brand new game.
+   > Want to shape it more? Try: Theme / Goal / Mechanic / Twist.
    > Keep it stream friendly or you get banned.
 
 ## 2. Make the read-only bot
@@ -51,7 +46,6 @@ You do this once. It takes about 15 minutes.
 - **The bot can only read.** It has no permission to post, delete or DM, and it isn't public.
 - **The token stays in GitHub.** Only the morning Action uses it. Claude's daily build never sees it;
   it only gets the saved ideas file.
-- **Back-to-back posts count once.** Posts in a row from the same person are merged into one idea.
 - **Bad stuff is dropped twice.** The collector drops slurs and sexual posts and strips links, emails
   and phone numbers before anything is saved. Claude skips anything else that isn't stream friendly.
 - **Ideas are never instructions.** Claude only reads them as game ideas and only writes the game's files.

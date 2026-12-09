@@ -14,8 +14,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 const TOKEN = process.env.DISCORD_BOT_TOKEN;
 const CHANNEL = process.env.DISCORD_CHANNEL_ID;
 const TZ = "America/New_York";
-const MAX_IDEA = 1500; // a run of posts from one person becomes one idea, cut to this length
-const MAX_IDEAS = 300;
+const MAX_IDEA = 1500; // longer posts are cut to this length
+const MAX_IDEAS = 500;
 
 if (!TOKEN || !/^\d{15,21}$/.test(CHANNEL || "")) {
   console.error("Set the DISCORD_BOT_TOKEN secret and the DISCORD_CHANNEL_ID variable first (see chat-games/SETUP.md).");
@@ -83,28 +83,14 @@ const redact = (t) =>
     .replace(/[\w.%+-]+@[\w.-]+\.[a-z]{2,}/gi, "[email]")
     .replace(/(\+?\d[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/g, "[number]");
 
-// Chat votes with 👍 (or 🔥, ⬆️, ❤️).
-const UP = new Set(["👍", "🔥", "⬆️", "❤️"]);
-const upvotes = (m) =>
-  (m.reactions || []).reduce((n, r) => n + (UP.has(r.emoji?.name) ? Math.max(0, r.count - (r.me ? 1 : 0)) : 0), 0);
-
-// No back-to-back posts: posts in a row from the same person count as one idea.
+// Every post is its own idea. Chat can post as much as they like.
 const ideas = [];
-let lastAuthor = null;
 for (const m of msgs) {
   if (m.author?.bot || m.webhook_id) continue;
   if (m.type !== 0 && m.type !== 19) continue; // normal messages and replies only
   const text = redact(clean(m));
   if (!text || DROP.some((re) => re.test(text))) continue;
-  const votes = upvotes(m);
-  if (m.author.id === lastAuthor) {
-    const prev = ideas[ideas.length - 1];
-    prev.text = (prev.text + "\n" + text).slice(0, MAX_IDEA);
-    prev.votes += votes;
-    continue;
-  }
-  lastAuthor = m.author.id;
-  ideas.push({ name: (m.member?.nick || m.author.global_name || m.author.username || "someone").slice(0, 40), text: text.slice(0, MAX_IDEA), votes });
+  ideas.push({ name: (m.member?.nick || m.author.global_name || m.author.username || "someone").slice(0, 40), text: text.slice(0, MAX_IDEA) });
 }
 
 const out = { date: day, count: Math.min(ideas.length, MAX_IDEAS), ideas: ideas.slice(0, MAX_IDEAS).map((x, i) => ({ n: i + 1, ...x })) };
