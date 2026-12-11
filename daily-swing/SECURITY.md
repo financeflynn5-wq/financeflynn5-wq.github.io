@@ -35,7 +35,7 @@ let you watch a suspicious round.
 ## Setting up the swing check (once)
 
 1. In Supabase open **Edge Functions**, choose **Deploy a new function**, then **Via Editor**.
-2. Name it `post-score` (exactly), replace the sample code with all of `server/post-score.ts`, and **Deploy**.
+2. Name it (Supabase names it `bright-handler`, which the game calls), replace the sample code with all of `server/post-score.ts`, and **Deploy**.
 3. In the function's settings, turn **off** JWT verification ("Enforce JWT verification" / "Verify JWT") and save.
    The game signs in with the publishable key, which is not a JWT.
 4. Play a round to check your time goes up, then run `server/lock-to-function.sql` in a new SQL query. Until then
