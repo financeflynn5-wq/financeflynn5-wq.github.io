@@ -7,19 +7,40 @@ The game runs in the player's browser, so the browser can never be fully trusted
   so nobody can post a time faster than the round really took.
 - **Times go in through one door.** Players' games can no longer write to the `scores` table directly. They call
   `post_score`, which copies the time from a round the database timed. A round can be posted once.
-- **Sanity limits.** At least 2 strokes, at least 15 seconds, penalties in steps of 10, today's hole only.
+- **Sanity limits.** At least 2 strokes, at least 8 seconds (15 until Dec 11, which turned away a real 14.7), penalties in steps of 10, today's hole only.
 - **The recording is checked.** `post_score` takes the round's replay track and refuses a round that could not
   really have been played: a shot that goes much further than its swing allows (150 yards × power^1.3, plus 90),
   a ball that is still rolling more than 36 yards after the first 5 seconds of a shot, a ball that jumps without a
   penalty, a recording shorter or longer than the round, or fewer swings than strokes. Every real round from
   Nov 30 to Dec 10 (451 of them) passes; the "thats crazy" rounds of Dec 10 do not (a 470-yard first shot that
   rolled for 10 seconds straight into the cup).
+- **The cart has to drive.** (Dec 11, `server/cart-check.sql`, already run.) The cart may only move while driving,
+  no faster than 70 yd/s (real players top out at 45), not while the ball is still rolling, and it has to reach the
+  ball before the next long shot. The "crazy" rounds of Dec 11 teleported the cart 150 yards in 0.02 s.
+- **Every swing is replayed.** The Edge Function `post-score` (`server/post-score.ts`) re-plays each recorded swing
+  (aim and power) through the game's own physics on today's hole, with the same wind, and checks the ball stops
+  where the recording says, within 20 yards + 12% of the shot (30 + 12% if it clipped a tree, set piece or sail).
+  So the ball can't be steered, sent over water or stopped short of trouble. All 476 real rounds from Nov 30 to
+  Dec 11 pass; the "crazy" tee shots that floated over the water do not. It is built from game.js by
+  `tools/build-server.mjs`, so **after any change to the ball, the holes or the set pieces, rebuild it, check it with
+  `tools/check-replays.mjs`, and paste the new `post-score.ts` into Supabase** (below), or real rounds may be refused.
 - **No console shortcuts.** The testing handle (`__dp`) only exists on a developer's own machine, and a copy of the
   game running anywhere but financeflynn5-wq.github.io never sends times or replays.
 
-What is still possible: the game runs in the player's browser, so someone skilled can still change it, or make up a
-recording that looks real, as long as the round really takes as long as the time they post. Replays (REPLAYS.md)
+What is still possible: the game runs in the player's browser, so someone skilled can still change it. They can no
+longer move the ball or the cart in ways the game can't, but they could still, say, aim perfectly. Replays (REPLAYS.md)
 let you watch a suspicious round.
+
+## Setting up the swing check (once)
+
+1. In Supabase open **Edge Functions**, choose **Deploy a new function**, then **Via Editor**.
+2. Name it `post-score` (exactly), replace the sample code with all of `server/post-score.ts`, and **Deploy**.
+3. In the function's settings, turn **off** JWT verification ("Enforce JWT verification" / "Verify JWT") and save.
+   The game signs in with the publishable key, which is not a JWT.
+4. Play a round to check your time goes up, then run `server/lock-to-function.sql` in a new SQL query. Until then
+   the game falls back to `post_score` directly, so nothing breaks in between.
+
+Rejected rounds show in the function's **Logs** with the swing that didn't match.
 
 ## Removing a time
 
