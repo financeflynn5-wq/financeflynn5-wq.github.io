@@ -12,8 +12,9 @@ function fly(st, dir, p, t0, off, bladeT0) {
     if (b.bonk || b.swat || b.hitTree) touchy = true;
     t += 1 / 60;
   }
-  if (ev === "water" || ev === "ob") return { x: st.x, y: st.y, touchy }; // put back where it was hit
-  return { x: b.x, y: b.y, touchy };
+  const took = t - t0; // how long the ball was moving
+  if (ev === "water" || ev === "ob") return { x: st.x, y: st.y, touchy, took, wet: true }; // put back where it was hit
+  return { x: b.x, y: b.y, touchy, took };
 }
 // Runs f with nothing on the hole for a ball in the air to hit.
 function ghost(f) {
@@ -44,23 +45,34 @@ export function shotProblem(day, track) {
     for (let k = 0; k < n && !bad; k++) {
       const s = h[k * 3], st = at(b, s), end = k + 1 < n ? at(b, h[k * 3 + 3]) : { x: H.cup.x, y: H.cup.y };
       const travel = Math.hypot(end.x - st.x, end.y - st.y), dir = h[k * 3 + 1] / 100, p = h[k * 3 + 2] / 100;
-      let ok = false, err = Infinity;
+      let ok = false, err = Infinity, fit = null;
       // The recording rounds the aim and power to 1/100, so the nearby values are tried too.
       search: for (const dd of [0, -0.005, 0.005]) for (const dp of [0, -0.005, 0.005]) for (const bt of bladeTs) {
         const r = fly(st, dir + dd, Math.max(0.01, Math.min(1, p + dp)), s / 100, off, bt);
         const e = Math.hypot(r.x - end.x, r.y - end.y);
         err = Math.min(err, e);
-        if (e <= tolerance(travel, r.touchy)) { ok = true; break search; }
+        if (e <= tolerance(travel, r.touchy)) { ok = true; fit = r; break search; }
       }
       // A shot that only just clipped a tree, a set piece or a sail in the replay may have just cleared it for real.
       if (!ok) ok = ghost(() => [0, -0.005, 0.005].some((dd) => {
         const r = fly(st, dir + dd, Math.max(0.01, Math.min(1, p)), s / 100, off, 0);
+        fit = r;
         return Math.hypot(r.x - end.x, r.y - end.y) <= tolerance(travel, false);
       }));
+      // Time: the next swing can only come once the ball has stopped and, after a long shot, the cart has been driven
+      // to it. Carts average well under 60 yd/s even with boosters and loops; walking covers the first 30 yards.
+      if (ok && k + 1 < n) { // (the round's own clock already covers the last shot)
+        const next = h[k * 3 + 3] / 100;
+        const putting = terrainAt(H, st.x, st.y) === "green" || dist(st.x, st.y, H.green.x, H.green.y) < H.green.r + 10;
+        const drive = fit.wet || putting ? 0 : Math.max(0, travel - 30) / 60;
+        const need = Math.max(0, fit.took - 0.5) + drive;
+        if (next - s / 100 < need) bad = { k, fast: true, took: (next - s / 100).toFixed(1), need: need.toFixed(1) };
+      }
       if (!ok) bad = { k, err: Math.round(err), travel: Math.round(travel) };
     }
     if (!bad) return null;
     if (!worst || bad.k > worst.k) worst = bad;
   }
+  if (worst.fast) return `swing ${worst.k + 2} came too soon (${worst.took} s after the one before; the ball and cart need ${worst.need} s)`;
   return `swing ${worst.k + 1} does not match the game (${worst.err} yd off on a ${worst.travel} yd shot)`;
 }

@@ -20,7 +20,8 @@ The game runs in the player's browser, so the browser can never be fully trusted
 - **Every swing is replayed.** The Edge Function `post-score` (`server/post-score.ts`) re-plays each recorded swing
   (aim and power) through the game's own physics on today's hole, with the same wind, and checks the ball stops
   where the recording says, within 20 yards + 12% of the shot (30 + 12% if it clipped a tree, set piece or sail).
-  So the ball can't be steered, sent over water or stopped short of trouble. All 476 real rounds from Nov 30 to
+  So the ball can't be steered, sent over water or stopped short of trouble. It also checks the clock: each swing
+  must come after the replayed ball has stopped and, after a long shot, after time to drive there (60 yd/s). All 476 real rounds from Nov 30 to
   Dec 11 pass; the "crazy" tee shots that floated over the water do not. It is built from game.js by
   `tools/build-server.mjs`, so **after any change to the ball, the holes or the set pieces, rebuild it, check it with
   `tools/check-replays.mjs`, and paste the new `post-score.ts` into Supabase** (below), or real rounds may be refused.
