@@ -836,16 +836,20 @@ const store = {
 // The shared leaderboard lives in a small Supabase database. Paste its two values here
 // (daily-swing/LEADERBOARD.md has the steps). While they are empty, times stay on this device.
 const BOARD = { url: "https://glqdmfzjslzjmiabnrnj.supabase.co", key: "sb_publishable_HUWiNDZZxqFch-oI3Xp1ow_cH11MS8W" }; // both are public values
+// Times and replays are only sent from the real site. A copy of the game run on someone's own computer (where the
+// testing handle __dp exists) still reads the board, but its rounds are practice.
+const POSTS = location.hostname === "financeflynn5-wq.github.io";
 const deviceId = (() => {
   let id = store.get("dailyputt:device", null);
   if (!id) { id = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)); store.set("dailyputt:device", id); }
   return id;
 })();
 // Rounds are timed by the database as well as by the game, so a made-up time cannot be posted (see SECURITY.md).
-// start() is called on the first swing and finish() when the ball drops; the board then takes the time from that round.
+// start() is called on the first swing and finish() when the ball drops; the board then takes the time from that round,
+// after checking the round's recording could really have been played (SECURITY.md).
 // Until the database has been given those functions, `legacy` is true and times are posted the old way.
 const Round = {
-  id: null, done: null, legacy: false,
+  id: null, done: null, track: null, legacy: false,
   async rpc(fn, body) {
     const r = await Leaderboard.call("rpc/" + fn, { method: "POST", body: JSON.stringify(body) });
     if (r.status === 404) { this.legacy = true; return null; }
@@ -853,10 +857,10 @@ const Round = {
   },
   start() {
     this.done = null;
-    this.id = Leaderboard.online ? this.rpc("start_round", { device: deviceId }).catch(() => null) : null;
+    this.id = Leaderboard.online && POSTS ? this.rpc("start_round", { device: deviceId }).catch(() => null) : null;
   },
-  finish(entry) {
-    const id = this.id; this.id = null;
+  finish(entry, track) {
+    const id = this.id; this.id = null; this.track = track;
     this.done = (async () => {
       const round = await id;
       if (!round) return null;
@@ -877,10 +881,10 @@ const Leaderboard = {
     const list = this.local(date);
     list.push(entry);
     store.set("dailyputt:lb:" + date, list);
-    if (!this.online) return true;
+    if (!this.online || !POSTS) return true;
     try {
       const round = await Round.done;
-      if (round) return !!(await Round.rpc("post_score", { round, name: entry.name }));
+      if (round) return !!(await Round.rpc("post_score", { round, name: entry.name, track: Round.track }));
       if (!Round.legacy) return false; // the database is timing rounds and did not accept this one
       const r = await this.call("scores", { method: "POST", headers: { Prefer: "return=minimal" },
         body: JSON.stringify({ day: date, name: entry.name, score: Math.round(entry.score * 10) / 10, strokes: entry.strokes, penalties: entry.pen, device: deviceId }) });
@@ -911,7 +915,7 @@ const Leaderboard = {
 // A track is flat lists of whole numbers: b = ball [time, x, y, z], c = cart [time, x, y, heading],
 // m = [time, mode], h = swings [time, direction, power]. Times are 1/100 s from the first swing, positions 1/10 yd.
 const Replays = {
-  rec: null, pending: null,
+  rec: null, pending: null, last: null,
   start() { this.rec = { t0: Date.now(), b: [], c: [], m: [], h: [], mode: -1, next: 0, prev: 0 }; },
   now() { return Math.round((Date.now() - this.rec.t0) / 10); },
   swing(dx, dy, p) { if (this.rec) this.rec.h.push(this.now(), Math.round(Math.atan2(dy, dx) * 100), Math.round(p * 100)); },
@@ -937,12 +941,13 @@ const Replays = {
     const r = this.rec;
     if (!r) return;
     this.tick(); this.rec = null;
-    this.pending = { day: date, score: Math.round(entry.score * 10) / 10, strokes: entry.strokes, penalties: entry.pen, track: { v: 1, b: r.b, c: r.c, m: r.m, h: r.h } };
+    this.last = { v: 1, b: r.b, c: r.c, m: r.m, h: r.h }; // the board checks this recording before it takes the time
+    this.pending = { day: date, score: Math.round(entry.score * 10) / 10, strokes: entry.strokes, penalties: entry.pen, track: this.last };
     if (entry.name) this.send(entry.name);
   },
   send(name) {
     const p = this.pending; this.pending = null;
-    if (!p || !Leaderboard.online) return;
+    if (!p || !Leaderboard.online || !POSTS) return;
     Leaderboard.call("replays", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ ...p, name: name || "Player", device: deviceId }) }).catch(() => {});
   },
 };
@@ -2302,7 +2307,7 @@ function finish() {
   const name = store.get("dailyputt:name", "");
   lastEntry = { name, score, time: G.time, pen: G.penalties, strokes: G.strokes, official: isBest, at: Date.now() };
   if (isBest) store.set(officialKey(), lastEntry);
-  if (counts) { Replays.finish(G.date, lastEntry); Round.finish(lastEntry); }
+  if (counts) { Replays.finish(G.date, lastEntry); Round.finish(lastEntry, Replays.last); }
   $("endTitle").textContent = !counts ? "In the hole! (practice)" : isBest && best ? "New best time!" : "In the hole!";
   $("endScore").textContent = fmt(score);
   $("endDetail").textContent = `${fmt(G.time)} on the clock` + (G.penalties ? `, plus ${G.penalties}s in penalties` : "") +
