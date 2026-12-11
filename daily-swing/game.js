@@ -888,7 +888,7 @@ const Leaderboard = {
         // The server replays every swing through the game's physics before the time goes up (server/post-score.ts).
         // Until that function is set up in Supabase, the round goes straight to post_score as before.
         const body = { round, name: entry.name, track: Round.track };
-        const f = await fetch(BOARD.url.replace(/\/$/, "") + "/functions/v1/post-score", { method: "POST",
+        const f = await fetch(BOARD.url.replace(/\/$/, "") + "/functions/v1/bright-handler", { method: "POST",
           headers: { apikey: BOARD.key, "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
         if (f && f.ok) return !!(await f.json());
         return !!(await Round.rpc("post_score", body)); // works only until the server is locked to the function
