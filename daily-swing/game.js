@@ -884,7 +884,15 @@ const Leaderboard = {
     if (!this.online || !POSTS) return true;
     try {
       const round = await Round.done;
-      if (round) return !!(await Round.rpc("post_score", { round, name: entry.name, track: Round.track }));
+      if (round) {
+        // The server replays every swing through the game's physics before the time goes up (server/post-score.ts).
+        // Until that function is set up in Supabase, the round goes straight to post_score as before.
+        const body = { round, name: entry.name, track: Round.track };
+        const f = await fetch(BOARD.url.replace(/\/$/, "") + "/functions/v1/post-score", { method: "POST",
+          headers: { apikey: BOARD.key, "Content-Type": "application/json" }, body: JSON.stringify(body) }).catch(() => null);
+        if (f && f.ok) return !!(await f.json());
+        return !!(await Round.rpc("post_score", body)); // works only until the server is locked to the function
+      }
       if (!Round.legacy) return false; // the database is timing rounds and did not accept this one
       const r = await this.call("scores", { method: "POST", headers: { Prefer: "return=minimal" },
         body: JSON.stringify({ day: date, name: entry.name, score: Math.round(entry.score * 10) / 10, strokes: entry.strokes, penalties: entry.pen, device: deviceId }) });
@@ -941,7 +949,8 @@ const Replays = {
     const r = this.rec;
     if (!r) return;
     this.tick(); this.rec = null;
-    this.last = { v: 1, b: r.b, c: r.c, m: r.m, h: r.h }; // the board checks this recording before it takes the time
+    // w: how long after the round opened the first swing came (1/100 s), so the server can replay the wind's gusts
+    this.last = { v: 1, b: r.b, c: r.c, m: r.m, h: r.h, w: Math.round((r.t0 - G.began) / 10) }; // the board checks this recording before it takes the time
     this.pending = { day: date, score: Math.round(entry.score * 10) / 10, strokes: entry.strokes, penalties: entry.pen, track: this.last };
     if (entry.name) this.send(entry.name);
   },
