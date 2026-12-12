@@ -1017,12 +1017,12 @@ function shotProblem(day, track) {
         return Math.hypot(r.x - end.x, r.y - end.y) <= tolerance(travel, false);
       }));
       // Time: the next swing can only come once the ball has stopped and, after a long shot, the cart has been driven
-      // to it. Carts average well under 60 yd/s even with boosters and loops; walking covers the first 30 yards.
+      // to it. Real drives average under 45 yd/s even with boosters and loops; the cart starts within 20 yards.
       if (ok && k + 1 < n) { // (the round's own clock already covers the last shot)
         const next = h[k * 3 + 3] / 100;
         const putting = terrainAt(H, st.x, st.y) === "green" || dist(st.x, st.y, H.green.x, H.green.y) < H.green.r + 10;
-        const drive = fit.wet || putting ? 0 : Math.max(0, travel - 30) / 60;
-        const need = Math.max(0, fit.took - 0.5) + drive;
+        const drive = fit.wet || putting ? 0 : Math.max(0, travel - 20) / 45;
+        const need = Math.max(0, fit.took - 0.25) + drive;
         if (next - s / 100 < need) bad = { k, fast: true, took: (next - s / 100).toFixed(1), need: need.toFixed(1) };
       }
       if (!ok) bad = { k, err: Math.round(err), travel: Math.round(travel) };
@@ -1056,9 +1056,13 @@ Deno.serve(async (req) => {
   try { input = await req.json(); } catch { return reply({ error: "bad request" }, 400); }
   const { round, name, track } = input || {};
   if (typeof round !== "string" || !/^[0-9a-f-]{36}$/.test(round) || typeof name !== "string") return reply({ error: "bad request" }, 400);
-  const rows = await (await db(`rounds?id=eq.${round}&select=day`)).json();
+  const rows = await (await db(`rounds?id=eq.${round}&select=day,score,penalties`)).json();
   if (!Array.isArray(rows) || !rows.length) return reply({ error: "unknown round" }, 400);
-  const problem = shotProblem(rows[0].day, track);
+  // The recording must last as long as the time being claimed (real games agree to 0.05 s), so a made-up recording
+  // has to fit the swing check's clock as well.
+  const b = track && track.b, played = rows[0].score - rows[0].penalties;
+  const length = Array.isArray(b) && b.length >= 4 ? b[b.length - 4] / 100 : -1;
+  const problem = !(Math.abs(length - played) <= 0.5) ? "the recording is not as long as the round" : shotProblem(rows[0].day, track);
   // A round that fails is closed by sending it to post_score with no recording (post_score turns it away for good).
   const res = await db("rpc/post_score", { round, name, track: problem ? null : track });
   const ok = res.ok ? await res.json() : false;
