@@ -20,9 +20,13 @@ Deno.serve(async (req) => {
   try { input = await req.json(); } catch { return reply({ error: "bad request" }, 400); }
   const { round, name, track } = input || {};
   if (typeof round !== "string" || !/^[0-9a-f-]{36}$/.test(round) || typeof name !== "string") return reply({ error: "bad request" }, 400);
-  const rows = await (await db(`rounds?id=eq.${round}&select=day`)).json();
+  const rows = await (await db(`rounds?id=eq.${round}&select=day,score,penalties`)).json();
   if (!Array.isArray(rows) || !rows.length) return reply({ error: "unknown round" }, 400);
-  const problem = shotProblem(rows[0].day, track);
+  // The recording must last as long as the time being claimed (real games agree to 0.05 s), so a made-up recording
+  // has to fit the swing check's clock as well.
+  const b = track && track.b, played = rows[0].score - rows[0].penalties;
+  const length = Array.isArray(b) && b.length >= 4 ? b[b.length - 4] / 100 : -1;
+  const problem = !(Math.abs(length - played) <= 0.5) ? "the recording is not as long as the round" : shotProblem(rows[0].day, track);
   // A round that fails is closed by sending it to post_score with no recording (post_score turns it away for good).
   const res = await db("rpc/post_score", { round, name, track: problem ? null : track });
   const ok = res.ok ? await res.json() : false;

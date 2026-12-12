@@ -60,12 +60,12 @@ export function shotProblem(day, track) {
         return Math.hypot(r.x - end.x, r.y - end.y) <= tolerance(travel, false);
       }));
       // Time: the next swing can only come once the ball has stopped and, after a long shot, the cart has been driven
-      // to it. Carts average well under 60 yd/s even with boosters and loops; walking covers the first 30 yards.
+      // to it. Real drives average under 45 yd/s even with boosters and loops; the cart starts within 20 yards.
       if (ok && k + 1 < n) { // (the round's own clock already covers the last shot)
         const next = h[k * 3 + 3] / 100;
         const putting = terrainAt(H, st.x, st.y) === "green" || dist(st.x, st.y, H.green.x, H.green.y) < H.green.r + 10;
-        const drive = fit.wet || putting ? 0 : Math.max(0, travel - 30) / 60;
-        const need = Math.max(0, fit.took - 0.5) + drive;
+        const drive = fit.wet || putting ? 0 : Math.max(0, travel - 20) / 45;
+        const need = Math.max(0, fit.took - 0.25) + drive;
         if (next - s / 100 < need) bad = { k, fast: true, took: (next - s / 100).toFixed(1), need: need.toFixed(1) };
       }
       if (!ok) bad = { k, err: Math.round(err), travel: Math.round(travel) };
