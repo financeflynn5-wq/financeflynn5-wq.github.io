@@ -71,6 +71,7 @@
         <a class="brand" href="./"><span class="logo" aria-hidden="true"></span><span>${esc(first)}</span>${rest.length ? `<span class="brand-rest"> ${esc(rest.join(" "))}</span>` : ""}</a>
         <nav class="nav-links">
           <a href="./#games" class="hide-sm">Games</a>
+          <a href="competition.html" class="comp-link${document.body.dataset.page === "competition" ? " on" : ""}"><span class="hide-sm">Flynn </span>Jam 2</a>
           <a href="chat-game.html" class="chat-link${document.body.dataset.page === "chat-game" ? " on" : ""}">Chat<span class="hide-sm"> Game</span></a>
           <a href="benchmark.html" class="bench-link${document.body.dataset.page === "benchmark" ? " on" : ""}"><span class="hide-sm">BattleBot </span>Benchmark</a>
           ${socialLinks("")}
@@ -139,10 +140,10 @@
       document.getElementById("games").insertAdjacentHTML(
         "afterbegin",
         `<a class="comp-teaser reveal" href="competition.html">
-          <span class="label">New · Game dev competition</span>
-          <b>Made a game? Enter it and I'll play it live on stream.</b>
-          <span class="sub">Win $25 of Robux or a $25 Amazon gift card.</span>
-          <span class="btn fire">Enter now</span>
+          <span class="label">New · Flynn Jam 2</span>
+          <b>Made a game? Enter it and I'll play it live on stream January 2.</b>
+          <span class="sub">Win $50 of Robux or a $50 gift card, plus your name on my overlay. Entries open Monday, December 21.</span>
+          <span class="btn fire">See the rules</span>
         </a>`
       );
     }

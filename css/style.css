@@ -512,7 +512,8 @@ footer .wrap { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; j
 @media (max-width: 560px) {
   /* Make room for the Competition link; these icons are still in the footer */
   .topbar .nav-links a.s-tiktok, .topbar .nav-links a.s-x, .topbar .nav-links a.s-instagram { display: none; }
-  .topbar .nav-links a.comp-link { padding: 7px 10px; }
+  .topbar .nav-links a.comp-link { padding: 7px 10px; white-space: nowrap; }
+  .topbar .nav-links .comp-link .hide-sm { display: none; }
 }
 .muted-sm { color: var(--muted); font-size: 14px; }
 .linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--sun); text-decoration: underline; cursor: pointer; }

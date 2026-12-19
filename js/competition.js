@@ -14,15 +14,22 @@
 // ─────────────────────────────────────────────────────────────
 
 window.COMPETITION = {
-  name: "Flynn's Game Dev Competition",
+  name: "Flynn Jam 2",
   open: true,
-  deadline: "2026-12-04T23:59:00-05:00",
-  deadlineLabel: "Friday, December 4 at 11:59 PM ET",
-  reviewStart: "2026-12-05T12:00:00-05:00",
-  reviewLabel: "Saturday, December 5, live on stream",
-  voteLabel: "Saturday, December 5 to Tuesday, December 8, in a Discord poll",
-  winnerLabel: "Tuesday, December 8, live on stream",
-  prizeValue: "$25",
+  // Before this moment the page counts down to the opening and the form stays hidden
+  opens: "2026-12-21T00:00:00-05:00",
+  opensLabel: "Monday, December 21",
+  deadline: "2027-01-01T23:59:00-05:00",
+  deadlineLabel: "Friday, January 1 at 11:59 PM ET",
+  reviewStart: "2027-01-02T12:00:00-05:00",
+  reviewLabel: "Saturday, January 2, live on stream",
+  reviewShort: "Saturday, Jan 2",
+  pollEnd: "Tuesday, January 5",
+  voteLabel: "Saturday, January 2 to Tuesday, January 5, in a Discord poll",
+  winnerLabel: "Tuesday, January 5, live on stream",
+  prizeValue: "$50",
+  overlayStreams: "5 streams",
+  previousJam: "the first Flynn Jam",
   channel: "#competition-submissions",
   channelLink: "https://discord.gg/QZXRnxMSZ",
 };
@@ -66,9 +73,20 @@ window.COMPETITION = {
     // Older browsers keep the Eastern Time label
   }
   const cd = $("countdown");
+  const opens = C.opens ? new Date(C.opens) : null;
+  const notYet = () => opens && Date.now() < opens;
   const closed = () => !C.open || Date.now() > deadline;
+  const cdLabel = $("cd-label");
+  const eyebrow = $("comp-status");
   function tick() {
-    const ms = deadline - Date.now();
+    if (notYet()) {
+      if (cdLabel) cdLabel.textContent = "Entries open in";
+      if (eyebrow) eyebrow.textContent = `Entries open ${C.opensLabel}`;
+    } else if (cdLabel) {
+      cdLabel.textContent = "Entries close in";
+      if (eyebrow) eyebrow.textContent = closed() ? "Entries closed" : "Entries open";
+    }
+    const ms = (notYet() ? opens : deadline) - Date.now();
     if (closed()) {
       cd.innerHTML = `<div class="cd-closed">Entries are closed. See you on stream!</div>`;
       return false;
@@ -86,6 +104,17 @@ window.COMPETITION = {
     form.hidden = true;
     $("form-closed").hidden = false;
     return;
+  }
+  if (notYet()) {
+    // Show the form once entries open, without needing a reload
+    form.hidden = true;
+    $("form-soon").hidden = false;
+    const wait = setInterval(() => {
+      if (notYet()) return;
+      clearInterval(wait);
+      $("form-soon").hidden = true;
+      form.hidden = false;
+    }, 1000);
   }
 
   const TYPE_LABEL = { roblox: "Roblox", github: "GitHub", itch: "itch.io", other: "Other" };
@@ -146,11 +175,12 @@ window.COMPETITION = {
 
     const f = form.elements;
     const text = [
-      `🎮 Competition entry`,
+      `🎮 ${C.name} entry`,
       `Call me: ${f.name.value.trim()}`,
       `Game: ${f.gameTitle.value.trim()}`,
       `Link (${TYPE_LABEL[f.linkType.value]}): ${f.link.value.trim()}`,
       f.howToPlay.value.trim() ? `How to play: ${f.howToPlay.value.trim()}` : "",
+      `Not entered in ${C.previousJam}: yes`,
       `Prize if I win: ${f.prize.value === "other" ? `${C.prizeValue} ${f.otherPrize.value.trim()} gift card (if possible)` : PRIZE_LABEL[f.prize.value]}`,
     ].filter(Boolean).join("\n");
 
