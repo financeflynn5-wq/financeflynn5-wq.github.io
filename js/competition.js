@@ -24,8 +24,10 @@ window.COMPETITION = {
   reviewStart: "2027-01-02T12:00:00-05:00",
   reviewLabel: "Saturday, January 2, live on stream",
   reviewShort: "Saturday, Jan 2",
-  pollEnd: "Tuesday, January 5",
-  voteLabel: "Saturday, January 2 to Tuesday, January 5, in a Discord poll",
+  pollEnd: "the end of Monday, January 4",
+  // Only people already in the Discord before this date can vote
+  voterCutoff: "Monday, December 21",
+  voteLabel: "Saturday, January 2 to Monday, January 4, in a Discord poll",
   winnerLabel: "Tuesday, January 5, live on stream",
   prizeValue: "$50",
   overlayStreams: "5 streams",
