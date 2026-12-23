@@ -13,7 +13,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=22">
+  <link rel="stylesheet" href="css/style.css?v=23">
 </head>
 <body data-page="competition">
   <header class="topbar" id="topbar"></header>
@@ -23,7 +23,7 @@
       <div class="reveal">
         <span class="eyebrow"><span class="dot"></span> <span id="comp-status">Entries open</span></span>
         <h1><span class="glow">Flynn Jam</span><br>Round 2</h1>
-        <p class="lead">Made a game? Send it in. Any game counts, as long as you didn't already enter it in the first Flynn Jam. I'll play every entry live on stream, my Discord votes for the best one, and the winner gets <b data-c="prizeValue">$50</b> of Robux or a <b data-c="prizeValue">$50</b> gift card.</p>
+        <p class="lead">Made a game? Send it in. Any game counts, as long as you didn't already enter it in the first Flynn Jam. I'll play every entry live on stream, my Discord votes for the best one, and the winner gets <b data-c="prizeValue">$50</b> of Robux or a <b data-c="prizeValue">$50</b> gift card, plus their name on my stream overlay for <b data-c="overlayStreams">5 streams</b>.</p>
         <div class="btn-row">
           <a class="btn fire" href="#enter">Enter your game</a>
           <a class="btn" href="#rules">Read the rules</a>
@@ -39,7 +39,7 @@
             <dt>I play them</dt><dd data-c="reviewLabel"></dd>
             <dt>Voting</dt><dd>Discord poll until <span data-c="pollEnd"></span></dd>
             <dt>Winner</dt><dd>Revealed <span data-c="winnerLabel"></span></dd>
-            <dt>Prize</dt><dd><span data-c="prizeValue">$50</span> of Robux or a <span data-c="prizeValue">$50</span> gift card</dd>
+            <dt>Prize</dt><dd><span data-c="prizeValue">$50</span> of Robux or a <span data-c="prizeValue">$50</span> gift card, plus your name on my overlay for <span data-c="overlayStreams">5 streams</span></dd>
           </dl>
         </div>
       </div>
@@ -54,7 +54,7 @@
         <li class="panel reveal"><span class="step-n">2</span><h3>Send it in</h3><p>Fill in the form below, then post your entry in <span data-c="channel">#competition-submissions</span> on my Discord.</p></li>
         <li class="panel reveal"><span class="step-n">3</span><h3>Watch me play it</h3><p>I spend at least 5 minutes testing each entry (longer if fewer people enter), <span data-c="reviewLabel"></span>.</p></li>
         <li class="panel reveal"><span class="step-n">4</span><h3>The Discord votes</h3><p>After the stream, a poll goes up in my Discord. It stays up for 3 days (Saturday, Sunday and Monday). Anyone who was in my Discord before <span data-c="voterCutoff"></span> can vote.</p></li>
-        <li class="panel reveal"><span class="step-n">5</span><h3>Winner revealed</h3><p>The most votes wins, revealed <span data-c="winnerLabel"></span>. They pick their <span data-c="prizeValue">$50</span> prize.</p></li>
+        <li class="panel reveal"><span class="step-n">5</span><h3>Winner revealed</h3><p>The most votes wins, revealed <span data-c="winnerLabel"></span>. They pick their <span data-c="prizeValue">$50</span> prize, and their name goes on my stream overlay for <span data-c="overlayStreams">5 streams</span>.</p></li>
       </ol>
     </section>
 
@@ -89,6 +89,7 @@
             <div class="label">The prize</div>
             <div class="prize-big"><span data-c="prizeValue">$50</span></div>
             <p>Your choice of <b>Robux</b> or an <b>Amazon gift card</b>. You can also ask for a different <span data-c="prizeValue">$50</span> gift card, but I can't promise every one.</p>
+            <p class="prize-plus"><b>Plus:</b> the winner's name goes on my stream overlay for <span data-c="overlayStreams">5 streams</span>. If I take the overlay down during a stream, that one doesn't count, so you always get the full 5.</p>
           </div>
         </div>
       </div>
@@ -196,10 +197,10 @@
 
   <footer id="footer"></footer>
 
-  <script src="js/space.js?v=22"></script>
-  <script src="js/fire.js?v=22"></script>
-  <script src="js/games.js?v=22"></script>
-  <script src="js/main.js?v=22"></script>
-  <script src="js/competition.js?v=22"></script>
+  <script src="js/space.js?v=23"></script>
+  <script src="js/fire.js?v=23"></script>
+  <script src="js/games.js?v=23"></script>
+  <script src="js/main.js?v=23"></script>
+  <script src="js/competition.js?v=23"></script>
 </body>
 </html>

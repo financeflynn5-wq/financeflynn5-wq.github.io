@@ -30,6 +30,7 @@ window.COMPETITION = {
   voteLabel: "Saturday, January 2 to Monday, January 4, in a Discord poll",
   winnerLabel: "Tuesday, January 5, live on stream",
   prizeValue: "$50",
+  overlayStreams: "5 streams",
   previousJam: "the first Flynn Jam",
   channel: "#competition-submissions",
   channelLink: "https://discord.gg/QZXRnxMSZ",
