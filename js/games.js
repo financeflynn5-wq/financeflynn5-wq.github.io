@@ -52,6 +52,26 @@ window.GAMES = [
     colors: ["#2fae4a", "#ffe14d"],
   },
   {
+    id: "character-creator",
+    title: "Likeness: Character Creator",
+    short: "Character Creator",
+    status: "playable",
+    genre: "Character creator",
+    engine: "Three.js",
+    tagline: "Build a realistic person, from face shape to shoes.",
+    description: [
+      "Start from one of twelve people or shuffle a new one, then shape the face, skin, eyes, hair, beard, make-up, height, build and clothes. Click any part of the person to edit it.",
+      "Pick an expression, a pose and the lighting, then take a photo. Your characters save in your browser, and you can copy a code to send one to a friend.",
+      "Built by Claude Opus 5.6. It is about a 25 MB download the first time, so give it a moment to load.",
+    ],
+    controls: "Drag to turn, scroll or pinch to zoom, click a part of the person to edit it. Ctrl Z takes back a change.",
+    play: "https://financeflynn5-wq.github.io/character-creator/",
+    // Opens in its own tab: the editing panels need the whole screen, most of all on phones
+    embed: false,
+    image: "img/character-creator.jpg",
+    colors: ["#c98b6b", "#1b1a19"],
+  },
+  {
     id: "fta6",
     title: "Flynn Theft Auto: Sunset Coast",
     short: "FTA 6",
