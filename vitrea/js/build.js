@@ -1,0 +1,34 @@
+// Small hard-surface modelling kit: every part carries colour + material id so
+// a whole machine merges into one or two draw calls.
+import * as THREE from 'three';
+const V3 = THREE.Vector3;
+const cc = new THREE.Color();
+export class Kit {
+  constructor() { this.parts = []; this.c = '#888'; this.m = 0; this.x = new THREE.Matrix4(); }
+  /** set current colour and material id: 0 paint, .5 rubber/plastic, .75 cloth, 1 bare metal */
+  mat(c, m = 0) { this.c = c; this.m = m; return this; }
+  add(g, mx) { if (g.index) g = g.toNonIndexed(); if (mx) g.applyMatrix4(mx); g.applyMatrix4(this.x); const n = g.attributes.position.count, C = new Float32Array(n * 4), M = new Float32Array(n).fill(this.m); cc.set(this.c).convertLinearToSRGB(); for (let i = 0; i < n; i++) { C[i * 4] = cc.r; C[i * 4 + 1] = cc.g; C[i * 4 + 2] = cc.b; C[i * 4 + 3] = 1; } this.parts.push({ p: g.attributes.position.array, n: g.attributes.normal.array, C, M }); return this; }
+  at(p, r) { const q = new THREE.Quaternion(); if (r) q.setFromEuler(new THREE.Euler(...r)); return new THREE.Matrix4().compose(new V3(...p), q, new V3(1, 1, 1)); }
+  box(p, s, r = .02, rot, seg = 2) { return this.add(rbox(s[0], s[1], s[2], r, seg), this.at(p, rot)); }
+  cyl(a, b, r1, r2 = r1, seg = 14, open = false) { const A = new V3(...a), B = new V3(...b), L = A.distanceTo(B); const g = new THREE.CylinderGeometry(r2, r1, L, seg, 1, open); return this.add(g, new THREE.Matrix4().compose(A.clone().lerp(B, .5), new THREE.Quaternion().setFromUnitVectors(new V3(0, 1, 0), B.clone().sub(A).normalize()), new V3(1, 1, 1))); }
+  tube(pts, r, seg = 10, closed = false, n) { const c = new THREE.CatmullRomCurve3(pts.map((p) => new V3(...p)), closed, 'catmullrom', .35); return this.add(new THREE.TubeGeometry(c, n || pts.length * 7, r, seg, closed)); }
+  /** straight tube run with small bends at the corners */
+  rail(pts, r, seg = 10, bend = .06) { const o = []; pts.forEach((p, i) => { if (!i || i === pts.length - 1) { o.push(p); return; } const P = new V3(...p), A = new V3(...pts[i - 1]).sub(P), B = new V3(...pts[i + 1]).sub(P); o.push(P.clone().addScaledVector(A.normalize(), bend).toArray(), P.toArray().map((v, k) => v + (A.toArray()[k] + B.clone().normalize().toArray()[k]) * bend * .28), P.clone().addScaledVector(B.normalize(), bend).toArray()); }); for (let i = 0; i < o.length - 1; i++) this.cyl(o[i], o[i + 1], r, r, seg, true); for (const p of o.slice(1, -1)) this.sph(p, r * 1.002, seg, 6); return this; }
+  sph(p, r, a = 16, b = 12, s) { const g = new THREE.SphereGeometry(r, a, b); if (s) { g.scale(...s); g.computeVertexNormals(); } return this.add(g, this.at(p)); }
+  tor(p, R, r, rot, a = 10, b = 36, arc = Math.PI * 2) { return this.add(new THREE.TorusGeometry(R, r, a, b, arc), this.at(p, rot)); }
+  lathe(prof, p, rot, seg = 32) { return this.add(new THREE.LatheGeometry(prof.map((q) => new THREE.Vector2(...q)), seg), this.at(p, rot)); }
+  /** thick curved sheet from a surface function */
+  panel(f, nu, nv, t = .012) { const P = [], g = []; const n = new V3(), a = new V3(), b = new V3(); const pt = (u, v) => new V3(...f(u, v)); const grid = [[], []]; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const u = i / nu, v = j / nv, e = 1e-3, p = pt(u, v); a.copy(pt(Math.min(u + e, 1), v)).sub(pt(Math.max(u - e, 0), v)); b.copy(pt(u, Math.min(v + e, 1))).sub(pt(u, Math.max(v - e, 0))); n.crossVectors(b, a).normalize(); grid[0].push([p, n.clone()]); grid[1].push([p.clone().addScaledVector(n, -t), n.clone().negate()]); } const w = nu + 1, pos = [], nor = []; const tri = (s, i, j, k) => { for (const q of [i, j, k]) { pos.push(...s[q][0].toArray()); nor.push(...s[q][1].toArray()); } }; for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const o = j * w + i; tri(grid[0], o, o + w, o + 1); tri(grid[0], o + 1, o + w, o + w + 1); tri(grid[1], o, o + 1, o + w); tri(grid[1], o + 1, o + w + 1, o + w); } const edge = (i, j) => { const A = grid[0][i][0], B = grid[0][j][0], C = grid[1][i][0], D = grid[1][j][0]; const m = new V3().crossVectors(B.clone().sub(A), C.clone().sub(A)).normalize(); for (const q of [A, C, B, B, C, D]) { pos.push(...q.toArray()); nor.push(...m.toArray()); } for (const q of [A, B, C, B, D, C]) { pos.push(...q.toArray()); nor.push(-m.x, -m.y, -m.z); } }; for (let i = 0; i < nu; i++) { edge(i, i + 1); edge(nv * w + i, nv * w + i + 1); } for (let j = 0; j < nv; j++) { edge(j * w, (j + 1) * w); edge(j * w + nu, (j + 1) * w + nu); } const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return this.add(G); }
+  mirror(fn) { fn(1); fn(-1); return this; }
+  geo() { let n = 0; for (const p of this.parts) n += p.p.length / 3; const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 4), M = new Float32Array(n); let o = 0; for (const p of this.parts) { P.set(p.p, o * 3); N.set(p.n, o * 3); C.set(p.C, o * 4); M.set(p.M, o); o += p.p.length / 3; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('aCol', new THREE.BufferAttribute(C, 4)); g.setAttribute('aMt', new THREE.BufferAttribute(M, 1)); g.computeBoundingSphere(); return g; }
+}
+export function rbox(w, h, d, r, s = 2) {
+  r = Math.min(r, w / 2 - 1e-4, h / 2 - 1e-4, d / 2 - 1e-4); const n = 2 * s + 1, g = new THREE.BoxGeometry(1, 1, 1, n, n, n), p = g.attributes.position, m = g.attributes.normal; const H = [w / 2, h / 2, d / 2], v = [0, 0, 0], q = [0, 0, 0];
+  for (let i = 0; i < p.count; i++) { let l = 0; for (let k = 0; k < 3; k++) { const c = p.getComponent(i, k) + .5, j = Math.round(c * n); const inn = H[k] - r; let a; if (j <= s) { a = -Math.tan((s - j) / s * Math.PI / 4); v[k] = -inn; } else { a = Math.tan((j - s - 1) / s * Math.PI / 4); v[k] = inn; } q[k] = a; } // cube-sphere corners
+    for (let k = 0; k < 3; k++) l += q[k] * q[k]; const L = Math.sqrt(l) || 1; for (let k = 0; k < 3; k++) { const nn = q[k] / L; p.setComponent(i, k, v[k] + nn * r); m.setComponent(i, k, nn); } }
+  return g;
+}
+/** canvas decal on a small plane, offset by polygonOffset */
+export function decal(w, h, px, draw, o = {}) {
+  const c = document.createElement('canvas'); c.width = px; c.height = Math.round(px * h / w); const x = c.getContext('2d'); draw(x, c.width, c.height); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false, ...(o.glow ? { emissive: 0xffffff, emissiveMap: t, emissiveIntensity: o.glow, color: 0x000000 } : {}) })); m.userData.canvas = c; m.userData.tex = t; return m;
+}

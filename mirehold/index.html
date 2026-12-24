@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mirehold</title>
+<meta name="claude:search" content="Picture page for Mirehold, a photorealistic first and third person monster shooter in a ruined castle on a lake, in the spirit of Elden Ring. Shows its seven creatures, five guns in 1700s style, eight views of the castle and the keys. Dark moss green page with large pictures from the game. The game itself is a Windows program and cannot be played here.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=EB+Garamond:ital,wght@0,500;0,600;1,500&display=swap">
+<style>
+:root{color-scheme:dark;--moss:#1a2016;--moss2:#252e1d;--pale:#ece5d3;--dim:#bdb9a2;--stone:#d6ccb3;--ink:#22241a;--rose:#e0584c;--gut:max(20px,4.5vw);--side:max(var(--gut),calc(50vw - 620px))}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--moss);color:var(--pale);font:500 20px/1.5 "EB Garamond",Georgia,serif;overflow-x:clip}
+h1,h2,h3{font-family:Cinzel,"Trajan Pro",Georgia,serif;font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+h2{font-size:clamp(30px,4vw,48px)}
+h3{font-size:clamp(24px,2.3vw,31px)}
+p{margin:0;max-width:60ch;text-wrap:pretty}
+img{display:block;max-width:100%;height:auto}
+figure{margin:0}
+i{font-style:italic}
+.in{max-width:1240px;margin-inline:auto}
+.band{padding:clamp(52px,7vw,104px) var(--gut)}
+.stack>*+*{margin-top:.75em}
+.said{font-style:italic;color:var(--stone);font-size:1.12em;line-height:1.4}
+.pic{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
+.pic img{width:100%;height:100%;object-fit:cover}
+:focus-visible{outline:3px solid var(--rose);outline-offset:3px}
+
+.hero{position:relative;isolation:isolate;padding:clamp(28px,5vw,76px) var(--side) 74vw;overflow:clip}
+.hero>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:79% 100%;z-index:-2}
+.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,var(--moss) 0,#1a201600 14%),linear-gradient(168deg,#141a10f2 0,#141a10cc 34%,#141a1000 66%)}
+.hero h1{max-width:620px;margin-left:-6px}
+.hero p{max-width:33em;margin-top:18px;font-size:clamp(20px,1.7vw,23px);line-height:1.42}
+.facts{display:flex;flex-wrap:wrap;gap:6px 26px;margin:18px 0 0;padding:0;list-style:none;font-weight:600}
+.facts li{padding-left:16px;position:relative}
+.facts li::before{content:"";position:absolute;left:0;top:.6em;width:7px;height:7px;background:var(--rose);rotate:45deg}
+@media(min-width:900px){.hero{min-height:min(56vw,94vh);padding-bottom:90px}.hero>img{object-position:50% 78%}.hero::before{background:linear-gradient(0deg,var(--moss) 0,#1a201600 16%),linear-gradient(105deg,#141a10f0 0,#141a10c4 36%,#141a1000 64%)}.hero h1{width:46vw;max-width:590px}.hero p{width:min(40vw,570px)}.facts{max-width:min(40vw,570px)}}
+
+.lord{display:grid;gap:clamp(28px,5vw,72px);align-items:center}
+.lord .roll{rotate:-2deg;width:min(100%,430px);margin-inline:auto}
+@media(min-width:760px){.lord{grid-template-columns:5fr 7fr}}
+
+.two{display:grid;gap:clamp(34px,4vw,56px)}
+.two .pic{aspect-ratio:5/4;margin-bottom:20px}
+@media(min-width:700px){.two{grid-template-columns:1fr 1fr}.two .pic{aspect-ratio:4/5}}
+.ears{display:grid;gap:26px clamp(28px,4vw,56px);align-items:center;margin-top:clamp(44px,6vw,84px)}
+@media(min-width:900px){.ears{grid-template-columns:7fr 5fr}}
+.ears .carved{width:min(100%,430px);margin-left:-14px}
+
+.full{position:relative;isolation:isolate}
+.full img{width:100%;height:auto}
+.full .txt{padding:24px var(--gut) clamp(44px,6vw,80px)}
+@media(min-width:900px){.full{display:grid;align-items:end;min-height:min(56.25vw,100vh);overflow:clip}.full>img{position:absolute;inset:0;height:100%;object-fit:cover;z-index:-2}.full::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(0deg,var(--moss) 0,#1a201600 12%),linear-gradient(75deg,#12170ff0 0,#12170fb0 26%,#12170f00 52%)}.full .txt{width:calc(var(--side) + 500px);padding-left:var(--side);padding-bottom:clamp(60px,7vw,110px)}}
+
+.arms{background:var(--stone);color:var(--ink)}
+.rack{display:grid;gap:clamp(40px,5vw,68px) clamp(28px,4vw,60px);margin-top:clamp(30px,4vw,54px)}
+.rack figure{display:flex;flex-direction:column;justify-content:flex-end}
+.rack img{filter:drop-shadow(0 9px 7px #2a281a4d);margin-bottom:20px}
+.rack .said{color:#5a2a20;margin-top:.35em}
+.rack p{margin-top:.35em}
+@media(min-width:820px){.rack{grid-template-columns:repeat(12,1fr)}.rack figure:nth-child(1){grid-column:span 4}.rack figure:nth-child(2){grid-column:span 8}.rack figure:nth-child(3){grid-column:span 7}.rack figure:nth-child(4){grid-column:span 5}.rack figure:nth-child(5){grid-column:span 12}}
+.rack figure:nth-child(1) img{width:min(100%,300px)}
+.rack figure:nth-child(4) img{width:min(100%,420px)}
+
+.walk{background:var(--moss2);padding-inline:0}
+.walk .top{display:flex;flex-wrap:wrap;gap:18px;align-items:end;justify-content:space-between;padding-inline:var(--side)}
+.walk .go{display:flex;gap:10px}
+.go button{width:52px;height:52px;border:2px solid var(--stone);background:none;color:var(--stone);cursor:pointer;display:grid;place-items:center}
+.go button:hover{background:var(--stone);color:var(--ink)}
+.go svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4}
+.strip{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;margin-top:30px;padding:4px var(--side) 18px;scroll-padding-inline:var(--side);scrollbar-color:var(--stone) transparent}
+.strip figure{flex:none;width:min(84vw,920px);scroll-snap-align:start}
+.strip .pic{aspect-ratio:16/9}
+.strip figcaption{margin-top:14px;max-width:56ch}
+.strip b{font:600 1.12em Cinzel,Georgia,serif;display:block;margin-bottom:2px}
+
+.play{display:grid;gap:clamp(30px,4vw,60px);align-items:start}
+@media(min-width:900px){.play{grid-template-columns:7fr 5fr}}
+dl{display:grid;grid-template-columns:max-content minmax(0,1fr);margin:22px 0 0}
+dt,dd{margin:0;padding:7px 0;border-top:1px solid #ece5d32e}
+dt{font-weight:600;color:var(--stone);padding-right:26px}
+.note{margin-top:26px;color:var(--dim)}
+footer{padding:26px var(--gut) 40px;color:var(--dim);font-size:17px}
+
+dialog{border:0;padding:0;background:#0d110b;color:var(--pale);width:100vw;height:100dvh;max-width:none;max-height:none}
+dialog[open]{display:grid;grid-template-rows:minmax(0,1fr) auto}
+dialog::backdrop{background:#0d110b}
+dialog img{width:100%;height:100%;object-fit:contain}
+dialog form{display:flex;gap:18px;align-items:center;justify-content:space-between;padding:12px var(--gut) 16px}
+dialog button{min-height:46px;padding:0 20px;border:2px solid var(--stone);background:none;color:var(--stone);font:600 18px "EB Garamond",Georgia,serif;cursor:pointer}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <img src="img/gun_rifle.jpg" width="1920" height="1080" alt="View through the hunter's eyes: a long walnut rifle with a brass telescope, held in a leather glove, in front of a broken castle wall, a lake and mountains.">
+  <h1><img src="img/title.webp" width="1390" height="268" alt="Mirehold"></h1>
+  <p>A monster shooter in a ruined castle on a mountain lake. Your guns look like the 1700s and fire like today's, and what comes at you is meant to be dodged as much as shot.</p>
+  <ul class="facts"><li>About half an hour</li><li>First or third person</li><li>Five guns</li><li>Three bosses</li><li>Windows</li></ul>
+</header>
+
+<main>
+<section class="band">
+  <div class="in lord">
+    <img class="roll" src="img/court_roll.webp" width="900" height="1159" alt="A sealed court roll. The Lake against Odo, Lord of Mirehold. Charge: that he drank it. Plea: that he was thirsty. Verdict: sustained. Sentence: that he be let continue.">
+    <div class="stack">
+      <h2>The lord who drank the lake</h2>
+      <p>Odo, Lord of Mirehold, was always hungry. He drank the lake around his castle and it was not enough, and the people of his house changed along with him.</p>
+      <p>You walk out over the causeway late in the afternoon with one pistol. By the time you reach him it is night. Lamps take fire as you pass them, and the last one is where you wake when you die. A voice speaks from them. It belongs to Ysolde, his sister.</p>
+      <p class="said">“Keep a lamp lit behind you. It is the only thing here that does not get hungry.”</p>
+    </div>
+  </div>
+</section>
+
+<section class="band" style="padding-top:0">
+  <div class="in">
+    <h2 style="margin-bottom:clamp(26px,3.4vw,44px)">What became of his house</h2>
+    <div class="two">
+      <article class="stack">
+        <button class="pic" data-cap="A Carcin, one of the guards"><img src="img/carcin.jpg" width="1600" height="900" loading="lazy" style="object-position:38% 50%" alt="A Carcin: a stooped man grown into a crab, with a shell over head and shoulders and one arm turned into a huge claw."></button>
+        <h3>Carcin, the guards</h3>
+        <p class="said">“They stood so long in the wet, waiting to be told to go home.”</p>
+        <p>Bullets glance off the claw and the shoulders. Go for the face or the belly, or bring a gun that breaks shell.</p>
+      </article>
+      <article class="stack">
+        <button class="pic" data-cap="A Weeper, one of the servants"><img src="img/weeper.jpg" width="1600" height="900" loading="lazy" style="object-position:47% 50%" alt="A Weeper: a tall, thin servant in a dark skirt whose head and chest are covered in wet eyes of all sizes."></button>
+        <h3>Weepers, the servants</h3>
+        <p class="said">“The servants were made to watch him eat. Now watching is all they are.”</p>
+        <p>Look at one for too long and you lose your breath, and without breath you can't run or roll away.</p>
+      </article>
+    </div>
+    <div class="ears">
+      <button class="pic" data-cap="A Harker in flight"><img src="img/harker.jpg" width="1600" height="900" loading="lazy" alt="A Harker in flight above a ruined tower: a pale human body with torn red wings, huge ears and a smooth head without a face."></button>
+      <div class="stack">
+        <img class="carved" src="img/carving.webp" width="900" height="649" loading="lazy" alt="Words carved into stone: Do not run. Do not speak. Do not stay.">
+        <h3>Harkers, the ones that listen</h3>
+        <p>They have no eyes and no mouth, only ears. They hang from the vaults of the crypt and come for noise. So you crouch, you throw stones to send them the wrong way, and you keep moving, because each time Odo breathes the water down there climbs.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="full">
+  <img src="img/mulch.jpg" width="1920" height="1080" loading="lazy" alt="The Mulch in a rose garden: a body like a boulder of bark, moss and slug skin with a red flower-shaped mouth and clawed legs.">
+  <div class="txt stack">
+    <h3>The Mulch</h3>
+    <p class="said">“I planted this garden. It ate the gardener, and the bees, and the dog. It thinks it is all of them.”</p>
+    <p>The first boss lies among the roses, and you may take it for part of the garden.</p>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in two">
+    <article class="stack">
+      <button class="pic" data-cap="One of the Spawn"><img src="img/spawn_front.jpg" width="1400" height="787" loading="lazy" style="object-position:50% 50%" alt="One of the Spawn: a small grey fish-headed thing with pink gill frills, grinning in tall grass."></button>
+      <h3>Spawn, his young</h3>
+      <p>Knee-high, quick and never alone. They come up out of the well in the outer ward, and Odo has more of them in him.</p>
+    </article>
+    <article class="stack">
+      <button class="pic" data-cap="The Bailiff of Mirehold"><img src="img/bailiff.jpg" width="1600" height="900" loading="lazy" style="object-position:50% 50%" alt="The Bailiff: a giant with crab plates for shoulders, a bone hood, chains across the chest and heavy shelled arms, standing between court benches."></button>
+      <h3>The Bailiff</h3>
+      <p class="said">“The court still sits. It has only ever had one verdict.”</p>
+      <p>The second boss waits at the judge's bench.</p>
+    </article>
+  </div>
+</section>
+
+<section class="full">
+  <img src="img/odo_near.jpg" width="1920" height="1080" loading="lazy" alt="Odo, the Glutton Lord, from close by: the head of a giant catfish with an amber eye, long whiskers and rows of thin teeth, a chain around his neck.">
+  <div class="txt stack">
+    <h3>Odo, the Glutton Lord</h3>
+    <p class="said">“Is it supper?”</p>
+    <p>He sits in his flooded bath under the dome with the head of a catfish and the body he ate himself into. When he breathes in, get behind a pillar. It also stops his whiskers, which reach 15 feet.</p>
+  </div>
+</section>
+
+<section class="band arms">
+  <div class="in">
+    <h2>Five guns, found on the way</h2>
+    <div class="rack" id="rack"></div>
+  </div>
+</section>
+
+<section class="band walk" aria-label="Views of the castle">
+  <div class="top">
+    <h2>Afternoon to night, through the castle</h2>
+    <div class="go">
+      <button id="prev" aria-label="Previous view"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
+      <button id="next" aria-label="Next view"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
+    </div>
+  </div>
+  <div class="strip" id="strip" tabindex="0" aria-label="Eight views, scroll sideways"></div>
+</section>
+
+<section class="band">
+  <div class="in play">
+    <div>
+      <button class="pic" data-cap="The hunter in third person, coming out of a roll"><img src="img/hunter_roll.jpg" width="1600" height="900" loading="lazy" alt="The hunter seen from behind, crouched in a hood and long coat on a castle terrace above the lake."></button>
+      <p class="note">Mirehold is a Windows program of about 5 GB, so it can't be played on this page, and there is no public download yet. It was made on a PC with an RTX 5070 and uses about 90 % of that card.</p>
+    </div>
+    <div>
+      <h2>Playing it</h2>
+      <p style="margin-top:.7em">Press V at any time to see the hunter from behind. The settings have two easier levels, and the title menu can take you straight to the last boss.</p>
+      <dl id="keys"></dl>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer><div class="in">Made with Claude in Unreal Engine 5.9, December 2026. The pictures and texts are from the game, and some pictures were taken before the last changes. The mountains follow public height data from the USGS.</div></footer>
+
+<dialog id="big" aria-label="Picture, large"><img alt=""><form method="dialog"><span></span><button>Close</button></form></dialog>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const guns=[
+ ['relic',640,476,'The Relic','A duelling pistol that was taught not to stop after one.','Flintlock pistol. 12 shots, as fast as you can pull. You start with it.'],
+ ['gate_gun',1100,201,'The Gate','Cast by a bell founder. It says one word, loudly.','Pump blunderbuss. 6 shells of 9 pellets, and it breaks shell.'],
+ ['hour',1100,388,'The Hour','A gunsmith and a clockmaker shared a cell. This is what they did with the time.','Clockwork carbine. 32 shots at 720 a minute, for as long as you hold the trigger.'],
+ ['thorn',1100,596,'The Thorn','It has no voice. The ones with the ears have never heard it.','Steel crossbow, seen from above. One bolt at a time, the hardest hit of the five.'],
+ ['stargazer',1100,214,'The Stargazer',"The astronomer's rifle. What he was looking for was down here.",'Long rifle with a brass telescope that enlarges five times. 5 shots.']];
+$('rack').innerHTML=guns.map(([f,w,h,n,q,t])=>`<figure><img src="img/${f}.webp" width="${w}" height="${h}" loading="lazy" alt="${n}, from the side"><figcaption><h3>${n}</h3><p class="said">“${q}”</p><p>${t}</p></figcaption></figure>`).join('');
+const views=[
+ ['castle','The Causeway','The way in. Keep left, the right side has fallen into the lake.'],
+ ['gate','The Gate','Stuck half down. There is a lamp beside it.'],
+ ['hall','The Great Hall','The roof is gone, the long tables lie broken, and the mountain has come in at the back.'],
+ ['garden','The Cloister Garden','Roses that were to be fed on Sundays.'],
+ ['crypt_shot','The Undercroft','Tombs, your own light, a Weeper between them, and something hanging from the vault on the left.'],
+ ['gorge_scope','The Cliff Gallery','“Look. That is the whole lake. He drank it once, and it was not enough.”'],
+ ['court','The Court','Judge, dock and public benches, all still in use.'],
+ ['bath_odo',"The Lord's Bath",'Night, black water, and the lord in the middle of it.']];
+$('strip').innerHTML=views.map(([f,n,t])=>`<figure><button class="pic" data-cap="${n}"><img src="img/${f}.jpg" width="1600" height="900" loading="lazy" alt="${n}"></button><figcaption><b>${n}</b>${t}</figcaption></figure>`).join('');
+$('keys').innerHTML=[['W A S D','walk, with Shift to run'],['Mouse','left fires, right aims down the sights'],['Space','roll, or climb a low wall'],['C','crouch and stay quiet'],['E','use, read, take'],['F','strike with the gun'],['G','throw a stone'],['Q','drink from the flask'],['1 to 5','change guns'],['T','lantern'],['Tab','call the spark that shows the way'],['V','first or third person']].map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('');
+const S=$('strip'),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const step=d=>{const f=S.firstElementChild;S.scrollBy({left:d*(f.offsetWidth+18),behavior:still?'auto':'smooth'})};
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+S.addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();step(d)}});
+const D=$('big'),I=D.querySelector('img'),C=D.querySelector('span');
+document.addEventListener('click',e=>{const b=e.target.closest('.pic');if(!b)return;const i=b.querySelector('img');I.src=i.src;I.alt=i.alt;C.textContent=b.dataset.cap;D.showModal()});
+I.onclick=()=>D.close();
+}
+</script>
+</body>
+</html>

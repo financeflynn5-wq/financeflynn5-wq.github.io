@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hadal — Descent into the Deep</title>
+<meta name="claude:search" content="Hadal is a 3D deep-sea exploration game played in the browser. You pilot a small submarine through four ocean zones, catching fish, crabs, plants and alien creatures with a claw, harpoon and net, fighting eels and sea snakes with torpedoes, and buying upgrades to dive deeper. It looks like a glowing, fog-filled underwater world, similar to Subnautica or Abzu.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--c:#7ff6ff;--c2:#ffb547;--bad:#ff4d4d;--glass:rgba(3,18,26,.52);--line:rgba(127,246,255,.28);--ink:#e8fbff;--dim:#8fb3bd}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#021018;color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+.hd{font-family:'Chakra Petch',Inter,sans-serif}
+.panel{background:var(--glass);border:1px solid var(--line);border-radius:10px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+button{font:600 16px 'Chakra Petch',Inter,sans-serif;color:#021018;background:var(--c);border:0;border-radius:8px;padding:12px 22px;cursor:pointer;min-height:44px;transition:transform .12s,filter .12s}
+button:hover{filter:brightness(1.12);transform:translateY(-1px)}button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+button.ghost{background:transparent;color:var(--c);border:1px solid var(--line)}
+button:disabled{opacity:.4;cursor:default;transform:none;filter:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .6s}
+#hud.on{opacity:1}
+#zone{position:absolute;left:24px;top:20px}
+#zone .z{font:600 13px 'Chakra Petch',system-ui,sans-serif;color:var(--dim);letter-spacing:.04em}
+#zone .d{font:700 44px/1 'Chakra Petch',system-ui,sans-serif;color:var(--ink);text-shadow:0 0 18px rgba(127,246,255,.35)}
+#zone .d small{font-size:18px;color:var(--dim);margin-left:4px}
+#zone .r{font:500 13px 'Chakra Petch',system-ui,sans-serif;color:var(--dim);margin-top:2px}
+#zone .r.warn{color:var(--bad)}
+#gauge{position:absolute;left:24px;top:140px;bottom:270px;width:28px}
+#gauge .bar{position:absolute;left:12px;top:0;bottom:0;width:4px;border-radius:2px;background:linear-gradient(#5fe0ff,#0b6b8a 30%,#06283b 60%,#1a0830)}
+#gauge .rate{position:absolute;left:4px;width:20px;height:2px;background:var(--bad);box-shadow:0 0 8px var(--bad)}
+#gauge .me{position:absolute;left:0;width:28px;height:14px;margin-top:-7px;clip-path:polygon(0 0,100% 50%,0 100%);background:var(--c);filter:drop-shadow(0 0 6px var(--c))}
+#gauge .tick{position:absolute;left:18px;font:500 11px 'Chakra Petch',system-ui,sans-serif;color:var(--dim);white-space:nowrap;padding-left:10px}
+#gauge .tick::before{content:'';position:absolute;left:0;top:50%;width:6px;height:1px;background:var(--dim)}
+#obj{position:absolute;top:20px;left:50%;transform:translateX(-50%);max-width:min(620px,70vw);text-align:center;padding:10px 18px;font:500 15px 'Chakra Petch',system-ui,sans-serif}
+#obj b{color:var(--c2);font-weight:600;margin-right:8px}
+#top-r{position:absolute;right:24px;top:20px;text-align:right}
+#cr{font:700 30px/1 'Chakra Petch',system-ui,sans-serif;color:var(--c2);text-shadow:0 0 14px rgba(255,181,71,.4)}
+#cr small{font-size:14px;color:var(--dim);margin-left:4px}
+#spc{font:500 14px 'Chakra Petch',system-ui,sans-serif;color:var(--dim);margin-top:4px}
+#hull{position:absolute;left:24px;bottom:28px;width:280px;padding:12px 14px}
+#hull .lbl{display:flex;justify-content:space-between;font:600 13px 'Chakra Petch',system-ui,sans-serif;color:var(--dim)}
+#hull .lbl b{color:var(--ink)}
+.meter{height:8px;border-radius:4px;background:rgba(255,255,255,.08);overflow:hidden;margin:5px 0 9px}
+.meter i{display:block;height:100%;width:100%;border-radius:4px;background:linear-gradient(90deg,#33d6ff,#7ff6ff);transition:width .2s}
+.meter.boost i{background:linear-gradient(90deg,#ffb547,#ffe08a)}
+.meter.low i{background:linear-gradient(90deg,#ff2d2d,#ff7a5a)}
+#tools{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);display:flex;gap:10px;align-items:flex-end}
+.tool{width:86px;padding:8px 6px 7px;text-align:center;position:relative;overflow:hidden}
+.tool .k{position:absolute;left:6px;top:4px;font:600 11px 'Chakra Petch',system-ui,sans-serif;color:var(--dim)}
+.tool .n{font:600 13px 'Chakra Petch',system-ui,sans-serif;margin-top:28px}
+.tool svg{position:absolute;left:50%;top:9px;transform:translateX(-50%);width:28px;height:24px;stroke:var(--c);fill:none;stroke-width:2}
+.tool.sel{border-color:var(--c);box-shadow:0 0 0 1px var(--c),0 0 22px rgba(127,246,255,.25)}
+.tool.lock{opacity:.35}
+.tool .cd{position:absolute;left:0;bottom:0;height:3px;background:var(--c2);width:0}
+#torp{width:110px;padding:8px 10px}
+#torp .n{font:600 12px 'Chakra Petch',system-ui,sans-serif;color:var(--dim);margin-bottom:6px;display:flex;justify-content:space-between}
+#pips{display:flex;gap:4px}#pips i{flex:1;height:16px;border-radius:3px;background:var(--c2);box-shadow:0 0 8px rgba(255,181,71,.5)}#pips i.e{background:rgba(255,255,255,.1);box-shadow:none}
+#sonar{position:absolute;right:24px;bottom:24px;width:190px;height:190px;border-radius:50%;padding:0}
+#sonar canvas{width:100%;height:100%;border-radius:50%}
+#ret{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;will-change:left,top}
+#ret svg{width:100%;height:100%;stroke:rgba(232,251,255,.75);fill:none;stroke-width:1.5}
+#hitm{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px;opacity:0;transition:opacity .25s}
+#hitm.on{opacity:1;transition:none}
+#tgt{position:absolute;left:0;top:0;pointer-events:none;display:none}
+#tgt .box{position:absolute;border:1.5px solid var(--c);border-radius:6px;box-shadow:0 0 14px rgba(127,246,255,.35)}
+#tgt.far .box{border-style:dashed;border-color:rgba(127,246,255,.5)}
+#tgt.need .box{border-color:var(--c2)}
+#tgt .lab{position:absolute;white-space:nowrap;font:600 13px 'Chakra Petch',system-ui,sans-serif;padding:3px 8px;border-radius:5px;background:rgba(2,16,24,.7);transform:translateX(-50%)}
+#tgt .lab em{font-style:normal;color:var(--c2);margin-left:6px}
+#way{position:absolute;left:0;top:0;transform:translate(-50%,-50%);text-align:center;font:600 12px 'Chakra Petch',system-ui,sans-serif;color:var(--c2);display:none;text-shadow:0 0 6px #000}
+#way .dia{width:14px;height:14px;margin:0 auto 3px;border:2px solid var(--c2);transform:rotate(45deg);box-shadow:0 0 10px rgba(255,181,71,.7)}
+#prompt{position:absolute;left:50%;top:62%;transform:translateX(-50%);padding:10px 18px;font:600 16px 'Chakra Petch',system-ui,sans-serif;display:none}
+#prompt kbd{background:var(--c);color:#021018;border-radius:4px;padding:1px 7px;margin-right:8px;font:700 14px 'Chakra Petch',system-ui,sans-serif}
+#toasts{position:absolute;right:24px;top:120px;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.toast{padding:9px 14px;font:600 14px 'Chakra Petch',system-ui,sans-serif;animation:tin .35s ease-out;display:flex;gap:10px;align-items:center}
+.toast .v{color:var(--c2)}.toast.new{border-color:var(--c2);box-shadow:0 0 18px rgba(255,181,71,.3)}.toast.new .tag{font-size:11px;background:var(--c2);color:#021018;border-radius:4px;padding:1px 6px}
+.toast.dim{color:var(--dim)}.toast.bad{border-color:var(--bad);color:#ffd0d0}
+@keyframes tin{from{opacity:0;transform:translateX(30px)}}
+#radio{position:absolute;left:24px;bottom:150px;width:min(340px,36vw);padding:12px 14px;display:none}
+#radio .who{font:700 12px 'Chakra Petch',system-ui,sans-serif;color:var(--c2);margin-bottom:3px}
+#radio .msg{font-size:14px;color:var(--ink)}
+#warn{position:absolute;left:50%;top:30%;transform:translateX(-50%);font:700 22px 'Chakra Petch',system-ui,sans-serif;color:var(--bad);text-shadow:0 0 18px rgba(255,60,60,.7);display:none;animation:blink 1s infinite;text-align:center}
+#warn small{display:block;font-size:14px;color:#ffc2c2}
+@keyframes blink{50%{opacity:.35}}
+#banner{position:absolute;left:50%;top:22%;transform:translateX(-50%);text-align:center;opacity:0;transition:opacity 1s}
+#banner.on{opacity:1}
+#banner .a{font:600 14px 'Chakra Petch',system-ui,sans-serif;color:var(--dim)}#banner .b{font:700 46px/1.05 'Chakra Petch',system-ui,sans-serif;text-shadow:0 0 30px rgba(127,246,255,.5)}
+#boss{position:absolute;left:50%;top:78px;transform:translateX(-50%);width:min(560px,70vw);text-align:center;display:none}
+#boss .nm{font:700 16px 'Chakra Petch',system-ui,sans-serif;color:#ff9be8;margin-bottom:5px;text-shadow:0 0 12px rgba(255,43,214,.6)}
+#boss .meter{height:10px;margin:0}#boss .meter i{background:linear-gradient(90deg,#ff2bd6,#8a5cff)}
+#dmgdir{position:absolute;left:50%;top:50%;width:300px;height:300px;margin:-150px;pointer-events:none}
+#dmgdir i{position:absolute;left:50%;top:0;width:60px;height:26px;margin-left:-30px;background:radial-gradient(ellipse at 50% 0,rgba(255,40,40,.9),transparent 70%);opacity:0;transform-origin:50% 150px}
+</style>
+<div id="hud">
+  <div id="zone"><div class="z" id="zname">Sunlit Shelf</div><div class="d"><span id="depth">0</span><small>m</small></div><div class="r" id="rating">Hull rated to 80 m</div></div>
+  <div id="gauge"><div class="bar"></div><div id="gticks"></div><div class="rate" id="grate"></div><div class="me" id="gme"></div></div>
+  <div id="obj" class="panel"><b>Objective</b><span id="objt"></span></div>
+  <div id="top-r"><div id="cr"><span id="crv">0</span><small>cr</small></div><div id="spc">Species 0 / 22</div></div>
+  <div id="hull" class="panel">
+    <div class="lbl"><span>Hull integrity</span><b id="hullv">100</b></div><div class="meter" id="hm"><i id="hullb"></i></div>
+    <div class="lbl"><span>Boost</span><b id="spdv">0 kn</b></div><div class="meter boost"><i id="boostb"></i></div>
+  </div>
+  <div id="tools">
+    <div class="tool panel sel" data-t="0"><span class="k">1</span><svg viewBox="0 0 28 24"><path d="M14 3v8M14 11l-7 9M14 11l7 9M14 11v10"/></svg><div class="n">Claw</div><div class="cd"></div></div>
+    <div class="tool panel lock" data-t="1"><span class="k">2</span><svg viewBox="0 0 28 24"><path d="M3 21L23 3M23 3l-7 1M23 3l-1 7"/></svg><div class="n">Harpoon</div><div class="cd"></div></div>
+    <div class="tool panel lock" data-t="2"><span class="k">3</span><svg viewBox="0 0 28 24"><circle cx="14" cy="12" r="9"/><path d="M5 12h18M14 3v18M8 5l12 14M20 5L8 19"/></svg><div class="n">Net</div><div class="cd"></div></div>
+    <div id="torp" class="panel"><div class="n"><span>Torpedoes</span><span>LMB</span></div><div id="pips"></div></div>
+  </div>
+  <div id="sonar" class="panel"><canvas id="sonarc" width="380" height="380"></canvas></div>
+  <div id="ret"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="2" fill="rgba(232,251,255,.9)"/><path d="M32 12v8M32 44v8M12 32h8M44 32h8"/><circle id="clawring" cx="32" cy="32" r="18" stroke-dasharray="3 5" opacity=".5"/></svg></div>
+  <svg id="hitm" viewBox="0 0 30 30" stroke="#fff" stroke-width="2.5"><path d="M3 3l7 7M27 3l-7 7M3 27l7-7M27 27l-7-7"/></svg>
+  <div id="tgt"><div class="box"></div><div class="lab"></div></div>
+  <div id="way"><div class="dia"></div><span id="wayt"></span></div>
+  <div id="prompt" class="panel"><kbd>E</kbd><span id="promptt"></span></div>
+  <div id="toasts"></div>
+  <div id="radio" class="panel"><div class="who" id="rwho">OPS</div><div class="msg" id="rmsg"></div></div>
+  <div id="warn"></div>
+  <div id="banner"><div class="a" id="ba"></div><div class="b" id="bb"></div></div>
+  <div id="boss"><div class="nm">THE LEVIATHAN</div><div class="meter"><i id="bossb"></i></div></div>
+  <div id="dmgdir"><i id="dmgi"></i></div>
+</div>
+
+<style>
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 50% 40%,rgba(2,16,24,.15),rgba(1,8,14,.75))}
+.screen.on{display:flex}
+#title .wrap{text-align:center;max-width:760px}
+#title h1{font:700 clamp(64px,12vw,148px)/.9 'Chakra Petch',system-ui,sans-serif;margin:0;letter-spacing:.06em;background:linear-gradient(180deg,#e9feff 10%,#7ff6ff 45%,#0d6b8a 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 30px rgba(127,246,255,.35))}
+#title .sub{font:500 18px 'Chakra Petch',system-ui,sans-serif;color:var(--dim);margin:8px 0 30px}
+#title .row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+#title .ctl{margin:30px auto 0;padding:16px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px 22px;text-align:left;font-size:14px;max-width:640px}
+#title .ctl span{color:var(--dim)}#title .ctl b{font:600 13px 'Chakra Petch',system-ui,sans-serif;color:var(--c);margin-right:6px}
+#loading{font:500 14px 'Chakra Petch',system-ui,sans-serif;color:var(--dim);margin-top:18px;min-height:20px}
+#title .note{font-size:12px;color:var(--dim);margin-top:16px}
+#dock .wrap,#pause .wrap,#dead .wrap,#win .wrap{width:min(980px,100%);max-height:calc(100vh - 48px);overflow:auto;padding:22px}
+.dh{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.dh h2{font:700 30px/1 'Chakra Petch',system-ui,sans-serif;margin:0}.dh .s{color:var(--dim);font:500 14px 'Chakra Petch',system-ui,sans-serif;margin-top:4px}
+.tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}.tabs button{padding:8px 16px;min-height:40px}.tabs button:not(.act){background:transparent;color:var(--dim);border:1px solid var(--line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+.up{padding:14px;border-radius:10px;border:1px solid var(--line);background:rgba(127,246,255,.04);display:flex;flex-direction:column;gap:8px}
+.up h3{margin:0;font:600 17px 'Chakra Petch',system-ui,sans-serif;display:flex;justify-content:space-between}
+.up h3 small{font:500 12px 'Chakra Petch',system-ui,sans-serif;color:var(--dim)}
+.up p{margin:0;font-size:13px;color:var(--dim);flex:1}
+.up .lv{display:flex;gap:4px}.up .lv i{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.12)}.up .lv i.on{background:var(--c)}
+.up button{padding:9px 14px;min-height:40px;font-size:15px}
+.up.max button{background:transparent;color:var(--dim);border:1px solid var(--line)}
+.codex{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.cx{border:1px solid var(--line);border-radius:10px;padding:10px;display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:center;background:rgba(127,246,255,.03)}
+.cx img{width:64px;height:64px;border-radius:8px;background:radial-gradient(circle,#0d3a4a,#041820)}
+.cx.unk img{filter:brightness(0) drop-shadow(0 0 1px rgba(127,246,255,.5))}
+.cx h4{margin:0;font:600 14px 'Chakra Petch',system-ui,sans-serif}.cx p{margin:2px 0 0;font-size:12px;color:var(--dim)}
+.cx .val{color:var(--c2);font:600 12px 'Chakra Petch',system-ui,sans-serif}
+.zh{font:600 14px 'Chakra Petch',system-ui,sans-serif;color:var(--c2);margin:16px 0 8px;grid-column:1/-1}
+.trav{display:grid;gap:8px}.trav button{text-align:left;display:flex;justify-content:space-between}
+.foot{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;flex-wrap:wrap}
+#dead h2,#win h2{font:700 54px/1 'Chakra Petch',system-ui,sans-serif;margin:0 0 6px}
+#dead h2{color:var(--bad)}#win h2{background:linear-gradient(180deg,#fff,#7ff6ff 60%,#ff9be8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:18px 0}
+.stats div{padding:12px;border:1px solid var(--line);border-radius:10px}.stats b{display:block;font:700 28px 'Chakra Petch',system-ui,sans-serif;color:var(--c2)}.stats span{font-size:13px;color:var(--dim)}
+.opt{display:flex;align-items:center;gap:12px;margin:10px 0;font:500 14px 'Chakra Petch',system-ui,sans-serif}.opt input{accent-color:var(--c);width:200px}
+</style>
+<div id="title" class="screen on">
+  <div class="wrap">
+    <h1>HADAL</h1>
+    <div class="sub">Descend through four zones of the deep. Catch what lives there. Find what is calling from the bottom.</div>
+    <div class="row"><button id="bstart" disabled>Begin dive</button><button id="bcont" class="ghost" style="display:none">Continue expedition</button></div>
+    <div id="loading">Generating the ocean…</div>
+    <div class="ctl panel">
+      <div><b>Mouse</b><span>Steer</span></div><div><b>W A S D</b><span>Thrust</span></div>
+      <div><b>Space / C</b><span>Rise / dive</span></div><div><b>Shift</b><span>Boost</span></div>
+      <div><b>Left click</b><span>Torpedo</span></div><div><b>Right click</b><span>Use tool</span></div>
+      <div><b>1 2 3 / wheel</b><span>Claw, harpoon, net</span></div><div><b>E</b><span>Dock at outpost</span></div>
+      <div><b>F</b><span>Floodlights</span></div><div><b>Tab</b><span>Codex</span></div>
+    </div>
+    <div class="note" id="note">Best with keyboard, mouse and headphones. Progress saves when you dock.</div>
+  </div>
+</div>
+<div id="dock" class="screen"><div class="wrap panel">
+  <div class="dh"><div><h2 id="dname">Surface Dock</h2><div class="s">Hull repaired · Progress saved</div></div><div id="cr2" class="hd" style="font:700 28px 'Chakra Petch',system-ui,sans-serif;color:var(--c2)"></div></div>
+  <div class="tabs"><button data-tab="up" class="act">Upgrades</button><button data-tab="cx">Codex</button><button data-tab="tr">Travel</button></div>
+  <div id="tab-up" class="grid"></div>
+  <div id="tab-cx" style="display:none"></div>
+  <div id="tab-tr" class="trav" style="display:none"></div>
+  <div class="foot"><button id="bundock">Undock</button></div>
+</div></div>
+<div id="pause" class="screen"><div class="wrap panel" style="max-width:520px">
+  <div class="dh"><div><h2>Paused</h2><div class="s" id="pstat"></div></div></div>
+  <div class="opt">Music<input type="range" id="vm" min="0" max="1" step="0.05" value="0.8"></div>
+  <div class="opt">Effects<input type="range" id="vs" min="0" max="1" step="0.05" value="1"></div>
+  <div class="opt">Mouse sensitivity<input type="range" id="vsens" min="0.4" max="2" step="0.05" value="1"></div>
+  <div class="opt"><label><input type="checkbox" id="vinv" style="width:auto"> Invert vertical look</label></div>
+  <div class="foot"><button class="ghost" id="bcodex">Codex</button><button class="ghost" id="bnew">New game</button><button id="bresume">Resume</button></div>
+</div></div>
+<div id="dead" class="screen"><div class="wrap panel" style="max-width:520px;text-align:center">
+  <h2>Hull breach</h2><p style="color:var(--dim)" id="deadt">The pressure won. Your recovery drone towed what was left back to the last outpost.</p>
+  <div class="foot" style="justify-content:center"><button id="brespawn">Relaunch</button></div>
+</div></div>
+<div id="win" class="screen"><div class="wrap panel" style="max-width:760px;text-align:center">
+  <div class="hd" style="color:var(--dim);font-size:14px">Expedition complete</div>
+  <h2>The Heart of the Deep</h2>
+  <p style="color:var(--dim);max-width:560px;margin:0 auto">The signal falls silent. Whatever the Leviathan was guarding is aboard now, humming against the hull. The surface will want to know what you found down here.</p>
+  <div class="stats" id="wstats"></div>
+  <div class="foot" style="justify-content:center"><button class="ghost" id="bwnew">New game</button><button id="bwcont">Keep exploring</button></div>
+</div></div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

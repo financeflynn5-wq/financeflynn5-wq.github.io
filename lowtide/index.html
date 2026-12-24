@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LOWTIDE</title>
+<meta name="claude:search" content="LOWTIDE is an original first-person shooter that runs in the browser. You infiltrate a rain-soaked night harbour with a carbine, a bolt-action rifle and a pistol, aim down sights, slide and roll between shipping containers, and hold the pier until a helicopter lands. A short tactical action mission.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;background:#05070a;color:#e8eef4;font:13px 'Segoe UI',system-ui,sans-serif;overflow:hidden}
+#boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;letter-spacing:.3em}
+#boot b{font-size:42px;letter-spacing:.5em;margin-right:-.5em}
+#boot i{width:280px;height:2px;background:#1b2430;display:block}#boot s{display:block;height:100%;width:0;background:#ff9d3a}
+#boot span{opacity:.55}
+</style>
+</head>
+<body>
+<div id="boot"><b>LOWTIDE</b><i><s></s></i><span>UNPACKING</span></div>
+<script>
+(() => {
+  const files = ["data/a01.js","data/a02.js","data/a03.js","data/a04.js","data/a05.js","data/a06.js","data/a07.js","data/a08.js","data/a09.js","data/a10.js","data/a11.js","data/a12.js","game.js"];
+  const bar = document.querySelector('#boot s'), note = document.querySelector('#boot span');
+  const next = (i) => {
+    const s = document.createElement('script');
+    s.src = files[i];
+    s.onload = () => {
+      bar.style.width = ((i + 1) / files.length * 100) + '%';
+      if (i + 1 < files.length) next(i + 1); else document.getElementById('boot').remove();
+    };
+    s.onerror = () => { note.textContent = 'COULD NOT LOAD ' + files[i] + '. KEEP THE DATA FOLDER NEXT TO THIS PAGE.'; };
+    document.body.appendChild(s);
+  };
+  next(0);
+})();
+</script>
+</body>
+</html>

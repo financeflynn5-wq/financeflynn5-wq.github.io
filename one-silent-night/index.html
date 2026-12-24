@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One Silent Night</title>
+<meta name="claude:search" content="One Silent Night is a first-person 3D Santa Claus game with a cartoon look. Check the list twice, fly the sleigh through snowstorms, set it down on each roof, drop down the chimney and sneak past the families to leave presents and eat the cookies. Three difficulty settings, keyboard and mouse.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#070a18;color:#f6ecd8;font-family:Georgia,serif}
+canvas{display:block}
+#boot{position:fixed;inset:0;display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#1b2752,#070a18 70%);z-index:100;text-align:center;padding:20px}
+#boot h1{margin:0;font-size:clamp(30px,7vmin,64px);font-weight:400;letter-spacing:.04em;color:#ffe2a8}
+#boot i{display:block;width:min(420px,70vw);height:6px;border-radius:3px;background:#ffffff1f;overflow:hidden}
+#boot s{display:block;width:0;height:100%;background:linear-gradient(90deg,#c8202c,#ffd27a);transition:width .2s}
+#boot span{opacity:.75;font-size:15px}
+</style>
+</head>
+<body>
+<div id="boot"><h1>One Silent Night</h1><i><s></s></i><span>Unpacking the sack</span></div>
+<script>
+(function(){
+  var files=["data/a00.js","data/a01.js","data/a02.js","data/a03.js","data/a04.js"],i=0,bar=document.querySelector('#boot s'),note=document.querySelector('#boot span');
+  function next(){
+    var s=document.createElement('script');
+    s.src=i<files.length?files[i]:'game.js';
+    s.onload=function(){ if(i<files.length){ i++; bar.style.width=(60*i/files.length)+'%'; next(); } };
+    s.onerror=function(){ note.textContent='A file failed to load. Refresh to try again.'; };
+    document.body.appendChild(s);
+  }
+  next();
+})();
+</script>
+</body>
+</html>
