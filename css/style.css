@@ -634,17 +634,3 @@ footer .wrap { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; j
 }
 
 .player iframe { background: #000; }
-
-/* AI tests and games tab */
-.nav-links a.tests-link { color: #ffb48f; white-space: nowrap; }
-.nav-links a.tests-link:hover, .nav-links a.tests-link.on { color: #2a0f04; background: linear-gradient(120deg, #ffc9a8, #e8875c); }
-@media (max-width: 1180px) { .topbar .nav-links .tests-link .hide-sm { display: none; } }
-@media (max-width: 860px) { .topbar .nav-links .hide-sm, .topbar .brand-rest { display: none; } .topbar .nav-links a:not(.social) { padding-inline: 9px; } }
-@media (max-width: 560px) {
-  /* five things in the bar on phones: only the sun stays of the brand, and the tabs slide sideways if they still don't fit */
-  .topbar .brand span:not(.logo) { display: none; }
-  .topbar .nav-links { min-width: 0; overflow-x: auto; justify-content: flex-start; scrollbar-width: none; }
-  .topbar .nav-links a { flex: none; }
-  .topbar .nav-links a.tests-link { padding: 7px 10px; }
-}
-@media (max-width: 700px) { .topbar .nav-links a.s-tiktok, .topbar .nav-links a.s-x, .topbar .nav-links a.s-instagram { display: none; } }

@@ -1,8 +1,6 @@
 (function () {
   const SITE = window.SITE;
   const GAMES = window.GAMES;
-  // The AI tests tab: ids point at GAMES, full entries live only on that tab
-  const TESTS = (window.AI_TESTS || []).map((t) => (typeof t === "string" ? GAMES.find((g) => g.id === t) : t)).filter(Boolean);
 
   const esc = (s) =>
     String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -44,7 +42,7 @@
     const art = g.image
       ? `<img src="${esc(g.image)}" alt="" loading="lazy">`
       : `<div class="title-art">${esc(g.short || g.title)}</div>`;
-    const b = !badge ? "" : isPlayable(g) ? `<span class="badge live">${g.pictures ? "Pictures" : "Play now"}</span>` : '<span class="badge dev">In development</span>';
+    const b = !badge ? "" : isPlayable(g) ? '<span class="badge live">Play now</span>' : '<span class="badge dev">In development</span>';
     const o = !overlay ? "" : isPlayable(g) ? `<span class="bubble">${ICON.play}</span>` : '<span class="soon">Coming soon</span>';
     return `<div class="cover" style="${style}">${art}${b}${o}</div>`;
   }
@@ -58,7 +56,7 @@
           <p>${esc(g.tagline)}</p>
           <div class="meta">
             <span class="tag">${esc(g.genre)}</span><span class="tag">${esc(g.engine)}</span>
-            <span class="go">${isPlayable(g) && !g.pictures ? "Play →" : "Details →"}</span>
+            <span class="go">${isPlayable(g) ? "Play →" : "Details →"}</span>
           </div>
         </div>
       </a>`;
@@ -75,7 +73,6 @@
           <a href="./#games" class="hide-sm">Games</a>
           <a href="competition.html" class="comp-link${document.body.dataset.page === "competition" ? " on" : ""}"><span class="hide-sm">Flynn </span>Jam 2</a>
           <a href="benchmark.html" class="bench-link${document.body.dataset.page === "benchmark" ? " on" : ""}"><span class="hide-sm">BattleBot </span>Benchmark</a>
-          <a href="ai-tests.html" class="tests-link${document.body.dataset.page === "ai-tests" ? " on" : ""}">AI tests<span class="hide-sm"> and games</span></a>
           ${socialLinks("")}
         </nav>
       </div>`;
@@ -204,8 +201,7 @@
     let id = new URLSearchParams(location.search).get("id");
     if (id === "daily-putt") id = "daily-swing"; // the game's old name: keep old links working
     if (id === "battlebot-benchmark") { location.replace("benchmark.html"); return; } // moved to its own tab
-    const g = GAMES.find((x) => x.id === id) || TESTS.find((x) => x.id === id);
-    const testOnly = !!g && !GAMES.includes(g);
+    const g = GAMES.find((x) => x.id === id);
     const main = document.getElementById("game");
     if (!g) {
       main.innerHTML = `<div class="game-head"><a class="back" href="./">← All games</a><h1>Game not found</h1></div>`;
@@ -232,24 +228,24 @@
     } else if (playable) {
       player = `
         <div class="player fire-hover">${cover(g, { badge: false, overlay: false })}
-          <div class="start"><a class="btn fire" href="${esc(g.play)}" target="_blank" rel="noopener">${g.pictures ? "See the pictures" : `${ICON.play} Play ${esc(g.short || g.title)}`}</a></div>
+          <div class="start"><a class="btn fire" href="${esc(g.play)}" target="_blank" rel="noopener">${ICON.play} Play ${esc(g.short || g.title)}</a></div>
         </div>`;
     } else {
       player = `<div class="player">${cover(g, { badge: true, overlay: false })}</div>`;
     }
 
     const facts = [
-      ["Status", g.pictures ? "Pictures only" : playable ? "Playable now" : "In development"],
+      ["Status", playable ? "Playable now" : "In development"],
       ["Genre", g.genre],
       ["Made with", g.engine],
       g.controls ? ["Controls", g.controls] : null,
     ].filter(Boolean);
 
-    const others = (testOnly ? TESTS : GAMES).filter((x) => x.id !== g.id).sort((a, b) => isPlayable(b) - isPlayable(a)).slice(0, 3);
+    const others = GAMES.filter((x) => x.id !== g.id).sort((a, b) => isPlayable(b) - isPlayable(a)).slice(0, 3);
 
     main.innerHTML = `
       <div class="game-head">
-        <a class="back" href="${testOnly ? "ai-tests.html" : "./"}">← ${testOnly ? "AI tests and games" : "All games"}</a>
+        <a class="back" href="./">← All games</a>
         <h1>${esc(g.title)}</h1>
         <p class="tagline">${esc(g.tagline)}</p>
         <div class="meta"><span class="tag">${esc(g.genre)}</span><span class="tag">${esc(g.engine)}</span></div>
@@ -283,15 +279,8 @@
     reveal();
   }
 
-  function aiTests() {
-    document.getElementById("tests-grid").innerHTML = TESTS.map(card).join("");
-    document.getElementById("tests-count").textContent = `${TESTS.length} build${TESTS.length === 1 ? "" : "s"}`;
-    reveal();
-  }
-
   header();
   footer();
-  if (document.body.dataset.page === "ai-tests") aiTests();
   if (document.body.dataset.page === "home") home();
   if (document.body.dataset.page === "game") gamePage();
   if (document.body.dataset.page === "competition") reveal();
