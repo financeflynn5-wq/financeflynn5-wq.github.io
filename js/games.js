@@ -254,3 +254,13 @@ window.GAMES = [
     colors: ["#9aa5b1", "#2b2d33"],
   },
 ];
+
+// ─────────────────────────────────────────────────────────────
+//  OPUS 5.6 TESTS AND GAMES (the opus-tests.html tab)
+//  Each entry is either the id of a game from the list above, like "character-creator",
+//  or a full entry written the same way as the games above.
+//  Full entries show only on the Opus 5.6 tab, not on the home page.
+// ─────────────────────────────────────────────────────────────
+window.OPUS_TESTS = [
+  "character-creator",
+];
