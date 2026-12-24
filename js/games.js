@@ -586,23 +586,6 @@ window.AI_TESTS = [
     colors: ["#e0a94a", "#4a2436"],
   },
   {
-    id: "flynn-head",
-    title: "Flynn's Head in 3D",
-    short: "Flynn's Head",
-    status: "playable",
-    genre: "3D head editor",
-    engine: "Three.js",
-    tagline: "My head in 3D. Change whatever you like.",
-    description: [
-      "Turn it, zoom in, click a part such as the nose, hair or glasses, and change it with sliders, colors and quick looks. Or press Random face and see who I turn into.",
-    ],
-    controls: "Drag to turn, scroll to zoom, click a part to change it.",
-    play: "https://financeflynn5-wq.github.io/flynn-head/",
-    embed: false,
-    image: "img/flynn-head.jpg",
-    colors: ["#c98b6b", "#2a2b30"],
-  },
-  {
     id: "mirehold",
     title: "Mirehold",
     short: "Mirehold",
