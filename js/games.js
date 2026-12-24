@@ -266,7 +266,24 @@ window.GAMES = [
 //  the page has pictures and nothing to play.
 // ─────────────────────────────────────────────────────────────
 window.AI_TESTS = [
-  "character-creator",
+  {
+    id: "marker-panic",
+    title: "Marker Panic",
+    short: "Marker Panic",
+    status: "playable",
+    genre: "Drawing platformer",
+    engine: "JavaScript",
+    tagline: "Draw the floor before he runs out of it.",
+    description: [
+      "A screaming little marker guy runs along the lines you draw, past creatures from my own pencil drawings. Draw floors, ramps and walls with the mouse, bounce missiles and spiky balls back, and stretch him tall or squash him flat to get past what's in the way.",
+      "Play the levels, with a boss at the end of each set, or see how far you get in an endless run. Pick whiteboard or chalkboard.",
+    ],
+    controls: "A and D to run, Space to jump, hold the mouse to draw, F to shoot, W for long legs, S to flatten, M for music, P to pause.",
+    play: "https://financeflynn5-wq.github.io/marker-panic/",
+    embed: false,
+    image: "img/marker-panic.jpg",
+    colors: ["#0b8f8a", "#d2323c"],
+  },
   {
     id: "last-third",
     title: "Last Third",

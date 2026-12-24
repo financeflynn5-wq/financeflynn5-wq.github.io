@@ -74,7 +74,6 @@
         <nav class="nav-links">
           <a href="./#games" class="hide-sm">Games</a>
           <a href="competition.html" class="comp-link${document.body.dataset.page === "competition" ? " on" : ""}"><span class="hide-sm">Flynn </span>Jam 2</a>
-          <a href="chat-game.html" class="chat-link${document.body.dataset.page === "chat-game" ? " on" : ""}">Chat<span class="hide-sm"> Game</span></a>
           <a href="benchmark.html" class="bench-link${document.body.dataset.page === "benchmark" ? " on" : ""}"><span class="hide-sm">BattleBot </span>Benchmark</a>
           <a href="ai-tests.html" class="tests-link${document.body.dataset.page === "ai-tests" ? " on" : ""}">AI tests<span class="hide-sm"> and games</span></a>
           ${socialLinks("")}

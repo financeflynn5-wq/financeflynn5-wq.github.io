@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Marker Panic</title>
+<meta name="description" content="Draw the floor before he runs out of it. A hand-drawn platform game where your marker makes the ground.">
+<meta property="og:title" content="Marker Panic">
+<meta property="og:description" content="Draw the floor before he runs out of it.">
+<meta property="og:image" content="https://financeflynn5-wq.github.io/img/marker-panic.jpg">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#aeb9bd;color:#23282b;font:22px/1.3 "Gochi Hand","Comic Sans MS",cursive;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:none}
+.menu canvas,canvas.show{cursor:default}
+.panel{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;text-align:center;pointer-events:none;padding:16px}
+.panel>*{pointer-events:auto}
+#title{justify-content:space-between;padding:max(5vh,20px) 16px max(3vh,16px)}
+#over,#pause,#win{justify-content:center;gap:14px;background:rgba(255,255,255,.78)}
+#win{background:rgba(255,255,255,.6);justify-content:flex-start;padding-top:7vh}
+.on{display:flex}
+h1{margin:0;font-weight:400;font-size:clamp(54px,11vmin,120px);line-height:.95;color:#0b8f8a;transform:rotate(-2deg)}
+h2{margin:0;font-weight:400;font-size:clamp(40px,7vmin,72px);line-height:1;color:#d2323c;transform:rotate(-1.5deg)}
+p{margin:0;font-size:clamp(19px,2.9vmin,28px)}
+b{font-weight:400;color:#0b8f8a}
+button{font:inherit;font-size:clamp(26px,4vmin,40px);min-height:44px;padding:8px 34px 10px;color:#fff;background:#0b8f8a;border:0;border-radius:34px 28px 36px 26px;cursor:pointer}
+button:hover{background:#087571}button:focus-visible{outline:4px solid #d2323c;outline-offset:3px}
+.row{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}.try{gap:8px;align-items:center;font-size:clamp(17px,2.6vmin,25px)}.try button{font-size:inherit;min-height:36px;padding:2px 12px 4px;background:#fff;color:#23282b;border:3px solid #23282b}.try button:hover{background:#e3f3f2}.ink{background:#23282b}.ink:hover{background:#000}.red{background:#d2323c}.red:hover{background:#b3252f}
+.go{display:flex;flex-direction:column;gap:9px;align-items:center}
+#touch{position:fixed;left:0;right:0;bottom:10px;display:none;justify-content:space-between;padding:0 14px;pointer-events:none}
+#touch#win{background:rgba(255,255,255,.6);justify-content:flex-start;padding-top:7vh}
+.on{display:flex}#touch div{display:flex;gap:10px}
+#touch button{pointer-events:auto;touch-action:none;width:68px;height:68px;padding:0;background:#fff;color:#23282b;border:4px solid #23282b;font-size:26px}
+#clear{background:rgba(255,255,255,.72);justify-content:center;gap:14px}
+#map{background:rgba(253,254,254,.95);gap:4px;overflow:auto;padding:max(1.4vh,8px) 16px}
+#zoo{background:rgba(253,254,254,.95);gap:7px;overflow:auto;padding:max(4vh,12px) 16px}#zoo .try{max-width:1000px}#zoo .try button{font-size:clamp(18px,2.6vmin,27px);min-height:38px;padding:2px 16px 5px}.bad button{border-color:#d2323c!important}#back2{margin-top:auto}
+#map h3,#zoo h3{margin:max(.8vh,4px) 0 4px;font-weight:400;font-size:clamp(20px,3vmin,30px);color:#0b8f8a}
+#rows section{display:flex;align-items:center;justify-content:center;gap:16px;margin:max(.7vh,5px) 0}#map section h3{width:128px;margin:0;text-align:right;line-height:1}.lv{display:grid;grid-template-columns:repeat(5,minmax(0,190px));gap:10px;justify-content:center}
+.lv button{display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;gap:0 7px;padding:3px 5px 5px;background:#fff;color:#23282b;border:4px solid #23282b;font-size:clamp(15px,2.1vmin,21px);line-height:1}
+.lv b{font-size:clamp(23px,3.2vmin,36px);line-height:.95;color:inherit}.lv i,#cs{display:flex;gap:3px}.lv i{grid-column:1/3;justify-self:center}
+.lv button:hover{background:#e3f3f2}.lv .now{background:#0b8f8a;color:#fff;border-color:#0b8f8a}.lv .now:hover{background:#087571}.lv .boss{border-color:#d2323c}.lv .boss.now{background:#d2323c}
+.lv button:disabled{background:#eceff0;color:#7a858a;border-color:#c5cdd0;cursor:default}
+svg{width:clamp(18px,2.7vmin,25px);aspect-ratio:1;fill:#fff;stroke:#23282b;stroke-width:1.8;stroke-linejoin:round}svg.got{fill:#ffd84d}button:disabled svg{stroke:#b3bdc1;fill:none}#cs svg{width:clamp(60px,12vmin,110px);stroke-width:1.2}
+.style{align-items:center;gap:8px;font-size:clamp(17px,2.6vmin,25px)}.style button{font-size:inherit;min-height:36px;padding:2px 14px 4px;background:#fff;color:#23282b;border:3px solid #23282b}.style button:hover{background:#e3f3f2}.style [aria-pressed=true],.style [aria-pressed=true]:hover{background:#23282b;color:#fff}
+.chalk,.chalk body{background:#2e2721;color:#f1efe5}.chalk #over,.chalk #pause{background:rgba(27,32,31,.74)}.chalk #map,.chalk #zoo{background:rgba(27,32,31,.97)}.chalk #win,.chalk #clear{background:rgba(27,32,31,.72)}
+.chalk h1,.chalk b,.chalk #map h3,.chalk #zoo h3{color:#62dccb}.chalk .lv b{color:inherit}.chalk h2{color:#ff7d7a}.chalk button{color:#14201f;background:#62dccb}.chalk button:hover{background:#8feadd}.chalk .ink{background:#f1efe5}.chalk .ink:hover{background:#fff}.chalk .red{background:#ff7d7a}.chalk .red:hover{background:#ffa09d}
+.chalk :is(.try,.style,.lv) button,.chalk #touch button{background:#1f2524;color:#f1efe5;border-color:#f1efe5}.chalk :is(.try,.style,.lv) button:hover{background:#33403e}.chalk .lv b{color:inherit}.chalk .style [aria-pressed=true],.chalk .style [aria-pressed=true]:hover{background:#f1efe5;color:#1b201f}
+.chalk .lv .now,.chalk .lv .now:hover{background:#62dccb;color:#14201f;border-color:#62dccb}.chalk .lv .boss{border-color:#ff7d7a}.chalk .lv .boss.now{background:#ff7d7a}.chalk .bad button{border-color:#ff7d7a!important}.chalk .lv button:disabled,.chalk .lv button:disabled:hover{background:#232928;color:#8b9592;border-color:#4a5452}.chalk svg{fill:#1f2524;stroke:#f1efe5}.chalk svg.got{fill:#ffd84d;stroke:#1b201f}
+@media(max-width:900px){#rows section{display:block}#map section h3{width:auto;text-align:center;margin:4px 0}}@media(max-width:640px){.lv{grid-template-columns:repeat(3,minmax(0,150px))}}
+</style></head>
+<body class="menu">
+<canvas id="c"></canvas>
+<div class="panel on" id="title"><h1>Marker Panic</h1>
+ <div class="go"><div class="row"><button id="levels">Levels</button><button id="start">Endless run</button><button id="zoob" class="ink">Practice</button></div>
+ <div class="row style"><span>Art style</span><button data-style="white" aria-pressed="true">Whiteboard</button><button data-style="chalk" aria-pressed="false">Chalkboard</button></div>
+ <p><b>A / D</b> run &nbsp; <b>Space</b> jump &nbsp; <b>hold the mouse</b> to draw &nbsp; <b>F</b> shoot &nbsp; <b>M</b> music &nbsp; <b>P</b> pause</p>
+ <p>Stretch him: <b>W</b> long legs &nbsp; <b>S</b> pancake &nbsp; <b>right-click a line</b> to grab it and fly there</p></div></div>
+<div class="panel" id="over"><h2 id="oh"></h2><p id="os"></p><p id="ob"></p><div class="row"><button id="again">Run from the start</button><button id="boss2" class="red">Fight the boss</button><button id="home" class="ink">Title screen</button></div></div>
+<div class="panel" id="win"><h1>You did it!</h1><p>The final boss is wiped off the board, and his crown is yours.</p><p id="ws"></p><div class="row"><button id="keep">Keep running</button><button id="again2" class="red">Run from the start</button></div></div>
+<div class="panel" id="pause"><h2>Paused</h2><div class="row"><button id="resume">Keep running</button><button id="leave" class="ink">Leave</button></div><div class="row style"><span>Art style</span><button data-style="white" aria-pressed="true">Whiteboard</button><button data-style="chalk" aria-pressed="false">Chalkboard</button></div></div>
+<div class="panel" id="map"><h2>Pick a level</h2><p id="total"></p><div id="rows"></div><button id="back" class="ink">Back</button></div>
+<div class="panel" id="zoo"><h2>Practice</h2><p>Pick who you want to meet.</p><h3>Friends and puzzles</h3><div class="row try"><button data-try="hero">Swordsman</button><button data-try="tri">Triangle bird</button><button data-try="tokens">Token sun</button><button data-try="bells">Bells</button><button id="portals">Portals</button><button data-try="memo">Memory door</button><button data-try="axe">Red guitar</button></div><h3>Enemies</h3><div class="row try"><button data-try="crab">Crab</button><button data-try="shark">Shark</button><button data-try="mage">Fire guy</button><button data-try="frog">Froger</button><button data-try="bug">Bug</button><button data-try="horse">Horse</button><button data-try="dino">Dinosaur</button><button data-try="eraser">Eraser</button><button data-try="beast">Horned beast</button><button data-try="surfer">Power surfer</button><button data-try="tall">Tall one</button><button data-try="fisher">Fisherman</button><button data-try="spy">Rocket spy</button><button data-try="ramp">Horned rampager</button><button data-try="angel">Blind angel</button><button data-try="pencil">Angry pencil</button><button data-try="dummy">Dummy</button><button data-try="mush">Mushroom</button><button data-try="bat">Bats</button><button data-try="ghost">Ghost</button><button data-try="elf">Elf</button><button data-try="knife">Knife guy</button><button data-try="box">Hungry bird</button><button data-try="santa">Hot hat</button><button data-try="ice">Ice cube</button><button data-try="boom">Boomerang</button><button data-try="hollow">Hollow Sprite</button><button data-try="cook">Fry cook</button><button data-try="nose">Green nose</button><button data-try="sharp">Pencil sharpener</button><button data-try="cap">Cap guy</button><button data-try="eyeg">One-eyed gunner</button><button data-try="neck">Spotted dinosaur</button><button data-try="liz">Spiky lizard</button><button data-try="grin">Grinner</button></div><h3>Bosses</h3><div class="row try bad"><button data-try="grump">Horned guy</button><button data-try="stone">Stone man</button><button data-try="lord">Lava monster</button><button data-try="maw">Big mouth</button><button data-try="scrib">Scribbler</button><button data-try="blaze">Fire Boss</button><button data-try="sepk">Sepin King</button><button data-try="air">Air</button><button data-try="vinc">Vincent</button><button data-try="hydra">Hydra</button><button data-try="fuzz">Big Fuzz</button><button data-try="final">Final boss</button></div><button id="back2" class="ink">Back</button></div>
+<div class="panel" id="clear"><h1 id="ch"></h1><div id="cs"></div><p id="cn"></p><div class="row"><button id="next"></button><button id="redo" class="red">Play it again</button><button id="tomap" class="ink">Level map</button></div></div>
+<div id="touch"><div><button data-k="left" aria-label="Run left">&lt;</button><button data-k="right" aria-label="Run right">&gt;</button></div><div><button data-k="grab" aria-label="Grab a line">grab</button><button data-k="tall" aria-label="Long legs">tall</button><button data-k="flat" aria-label="Pancake">flat</button><button data-k="shoot" aria-label="Shoot">pop</button><button data-k="jump" aria-label="Jump">hop</button></div></div>
+<script src="drawings.js"></script>
+<script src="chalk.js"></script>
+<script src="sound.js"></script>
+<script src="sprites.js"></script>
+<script src="beasts.js"></script>
+<script src="final.js"></script>
+<script src="popgun.js"></script><script src="portal.js"></script>
+<script src="cast.js"></script><script src="cast2.js"></script><script src="cast3.js"></script><script src="cast4.js"></script><script src="cast5.js"></script><script src="cast6.js"></script><script src="cast7.js"></script><script src="cast8.js"></script>
+<script src="levels.js"></script>
+<script src="game.js"></script>
+</body></html>
