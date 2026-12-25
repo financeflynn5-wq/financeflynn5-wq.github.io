@@ -8,6 +8,7 @@
 //  itch:    link to the game's itch.io page (optional)
 //  embed:   true  → the game runs right on its page here
 //           false → the Play button opens the game in a new tab
+//  model:   the AI model that built it, shown as a tag (optional)
 //  image:   a screenshot in the img folder (optional; without one,
 //           the card uses the two colors in "colors")
 //  Lost in the Woods and Stillwater Cabin share the files in woods-data.
@@ -96,6 +97,7 @@ window.GAMES = [
     status: "playable",
     genre: "Fencing duel",
     engine: "Three.js",
+    model: "Fable 5.2",
     tagline: "A medieval fencing duel. Three touches win.",
     description: [
       "Your blade holds one of three lines: high, mid or low. A thrust that arrives on the line you hold is parried on its own, so thrust where their blade is not.",
@@ -113,6 +115,7 @@ window.GAMES = [
     status: "playable",
     genre: "Drawing platformer",
     engine: "JavaScript",
+    model: "Opus 5.6",
     tagline: "Draw the floor before he runs out of it.",
     description: [
       "A screaming little marker guy runs along the lines you draw, past creatures from my own pencil drawings. Draw floors, ramps and walls with the mouse, bounce missiles and spiky balls back, and stretch him tall or squash him flat to get past what's in the way.",
@@ -131,6 +134,7 @@ window.GAMES = [
     status: "playable",
     genre: "Cave diving horror",
     engine: "Three.js",
+    model: "Opus 5.6",
     tagline: "Crawl through a flooded cave with a hand lamp and not enough gas.",
     description: [
       "Swim and crawl through a flooded cave, follow the guide line, watch your breathing gas, and hold your breath when something moves in the dark. It looks like helmet camera footage.",
@@ -149,6 +153,7 @@ window.GAMES = [
     status: "playable",
     genre: "Underwater exploration",
     engine: "Three.js",
+    model: "Opus 5.6",
     tagline: "Pilot a small orange submarine through two oceans.",
     description: [
       "Relight ten lamps on the way down, catalog 292 sea creatures with a claw, harpoon, net and camera, and leave the submarine to swim through caves as a diver. There are whales, sharks, eels and a Kraken.",
@@ -167,6 +172,7 @@ window.GAMES = [
     status: "playable",
     genre: "First-person shooter",
     engine: "Three.js",
+    model: "Opus 5.6",
     tagline: "A dockyard at dawn, a missile launcher and one helicopter out.",
     description: [
       "Fight through a guarded dockyard with a carbine, a sniper rifle and a pistol. Slide and roll past the guards, blow up the missile launcher, then reach the helicopter within three minutes.",
@@ -185,6 +191,7 @@ window.GAMES = [
     status: "playable",
     genre: "Horror",
     engine: "Three.js",
+    model: "Opus 5.6",
     tagline: "Three nights in a rented cabin by a pond. Something wakes you up.",
     description: [
       "By day you get ready. At night something wakes you, and you have to go out into the woods with a flashlight.",
@@ -203,6 +210,7 @@ window.GAMES = [
     status: "playable",
     genre: "Cabin life sim",
     engine: "Three.js",
+    model: "Opus 5.6",
     tagline: "A quiet life at a log cabin in the autumn woods.",
     description: [
       "Split firewood, fell trees, light the stove, cook beans, fish the pond with different baits, watch the animals and hunt with a bow.",
@@ -221,6 +229,7 @@ window.GAMES = [
     status: "playable",
     genre: "Christmas adventure",
     engine: "Three.js",
+    model: "Sonnet 5.6",
     tagline: "You are Santa. Fly the sleigh, drop down chimneys, wake nobody.",
     description: [
       "Check the list twice, fly the sleigh through snowstorms, set it down on each roof, then sneak past the families to leave presents and eat the cookies.",
@@ -239,6 +248,7 @@ window.GAMES = [
     status: "playable",
     genre: "First-person shooter",
     engine: "Three.js",
+    model: "Sonnet 5.6",
     tagline: "A three minute night operation in a rain-soaked harbor.",
     description: [
       "Cross the container yard, take the drive from the warehouse and hold the pier until your helicopter lands.",
@@ -257,6 +267,7 @@ window.GAMES = [
     status: "playable",
     genre: "Wizard sandbox",
     engine: "Three.js",
+    model: "Opus 5.6",
     tagline: "Six elements. One world that breaks.",
     description: [
       "Fly around a small world, draw in fire, water, air, wind, earth and lightning, and fuse them into bigger spells. Everything can be destroyed, including the castle.",
@@ -275,6 +286,7 @@ window.GAMES = [
     status: "playable",
     genre: "Wizard sandbox",
     engine: "Three.js",
+    model: "Sonnet 5.6",
     tagline: "Bend the elements. Break everything.",
     description: [
       "Fly around, capture and fuse spells, and battle goblins, knights, trolls and dragons in arenas full of things to smash.",
@@ -292,6 +304,7 @@ window.GAMES = [
     status: "playable",
     genre: "Planet exploration",
     engine: "Three.js",
+    model: "Opus 5.6",
     tagline: "A small, warm planet that has never seen a sunset.",
     description: [
       "Drive an open-topped rover, walk as an astronaut, lift specimens with a laser and log all 16 of them at camp.",
@@ -310,6 +323,7 @@ window.GAMES = [
     status: "playable",
     genre: "Planet exploration",
     engine: "Three.js",
+    model: "Sonnet 5.6",
     tagline: "A small world at the edge of a ringed giant.",
     description: [
       "Drive a rover with working suspension through glowing forests, terraced farms and crystal fields, lift specimens with a tether beam and fill in your field log.",
@@ -327,6 +341,7 @@ window.GAMES = [
     status: "playable",
     genre: "Shoot / no-shoot range",
     engine: "Three.js",
+    model: "Opus 5.5",
     tagline: "Drop the hostiles. Hold fire on everyone else.",
     description: [
       "Cardboard targets pop up on a timed course. Some are armed, and some are civilians holding phones, coffee or bags.",
@@ -345,6 +360,7 @@ window.GAMES = [
     status: "playable",
     genre: "Two-player obstacle course",
     engine: "Three.js",
+    model: "Opus 5.5",
     tagline: "Build it brutal. Prove it's possible. Watch them burn.",
     description: [
       "One player builds an obstacle course over a sea of lava, on a timer and a coin budget, and has to beat it to prove it can be done. Then the other player races to finish it. Swap roles and repeat.",

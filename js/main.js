@@ -55,8 +55,8 @@
           <h3>${esc(g.title)}</h3>
           <p>${esc(g.tagline)}</p>
           <div class="meta">
-            <span class="tag">${esc(g.genre)}</span><span class="tag">${esc(g.engine)}</span>
-            <span class="go">${isPlayable(g) ? "Play →" : "Details →"}</span>
+            <span class="tag">${esc(g.genre)}</span><span class="tag">${esc(g.engine)}</span>${g.model ? `<span class="tag">${esc(g.model)}</span>` : ""}
+            ${g.model ? "" : `<span class="go">${isPlayable(g) ? "Play →" : "Details →"}</span>`}
           </div>
         </div>
       </a>`;
@@ -161,7 +161,7 @@
 
     function render() {
       const q = search.value.trim().toLowerCase();
-      const match = (g) => !q || [g.title, g.short, g.genre, g.engine, g.tagline].join(" ").toLowerCase().includes(q);
+      const match = (g) => !q || [g.title, g.short, g.genre, g.engine, g.model, g.tagline].join(" ").toLowerCase().includes(q);
       const p = playable.filter(match), d = dev.filter(match);
       const showP = filter !== "dev", showD = filter !== "play";
       document.getElementById("play").hidden = !showP || !p.length;
@@ -236,6 +236,7 @@
       ["Status", playable ? "Playable now" : "In development"],
       ["Genre", g.genre],
       ["Made with", g.engine],
+      g.model ? ["AI model", g.model] : null,
       g.controls ? ["Controls", g.controls] : null,
     ].filter(Boolean);
 
@@ -246,7 +247,7 @@
         <a class="back" href="./">← All games</a>
         <h1>${esc(g.title)}</h1>
         <p class="tagline">${esc(g.tagline)}</p>
-        <div class="meta"><span class="tag">${esc(g.genre)}</span><span class="tag">${esc(g.engine)}</span></div>
+        <div class="meta"><span class="tag">${esc(g.genre)}</span><span class="tag">${esc(g.engine)}</span>${g.model ? `<span class="tag">${esc(g.model)}</span>` : ""}</div>
       </div>
       ${player}
       <div class="game-body">
