@@ -1,6 +1,9 @@
 (function () {
   const SITE = window.SITE;
-  const GAMES = window.GAMES;
+  // Games from the models in SITE.modelOrder first; the rest keep their order from games.js
+  const MODEL_ORDER = SITE.modelOrder || [];
+  const modelRank = (m) => (MODEL_ORDER.includes(m) ? MODEL_ORDER.indexOf(m) : MODEL_ORDER.length);
+  const GAMES = [...window.GAMES].sort((a, b) => modelRank(a.model) - modelRank(b.model));
 
   const esc = (s) =>
     String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -152,16 +155,18 @@
       ["all", "All games", GAMES.length],
       ["play", "Play now", playable.length],
       ["dev", "In development", dev.length],
+      ...[...new Set(GAMES.map((g) => g.model).filter(Boolean))].map((m) => ["model:" + m, m, GAMES.filter((g) => g.model === m).length]),
     ];
     const chipBox = document.getElementById("chips");
     chipBox.innerHTML = chips
-      .map(([k, label, n]) => `<button class="chip" data-f="${k}" aria-pressed="${k === filter}">${label}<span class="n">${n}</span></button>`)
+      .map(([k, label, n]) => `<button class="chip" data-f="${esc(k)}" aria-pressed="${k === filter}">${esc(label)}<span class="n">${n}</span></button>`)
       .join("");
     const search = document.getElementById("search");
 
     function render() {
       const q = search.value.trim().toLowerCase();
-      const match = (g) => !q || [g.title, g.short, g.genre, g.engine, g.model, g.tagline].join(" ").toLowerCase().includes(q);
+      const model = filter.startsWith("model:") ? filter.slice(6) : "";
+      const match = (g) => (!model || g.model === model) && (!q || [g.title, g.short, g.genre, g.engine, g.model, g.tagline].join(" ").toLowerCase().includes(q));
       const p = playable.filter(match), d = dev.filter(match);
       const showP = filter !== "dev", showD = filter !== "play";
       document.getElementById("play").hidden = !showP || !p.length;

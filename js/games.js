@@ -20,6 +20,8 @@ window.SITE = {
   // The big spotlight card at the top of the home page (a game id from the list below)
   // To change it, set this to just one game id, like: featured: "daily-swing",
   featured: "daily-swing",
+  // Games by these AI models come first, in this order. Everything else follows in the order of the list below.
+  modelOrder: ["Opus 5.6", "Sonnet 5.6", "Fable 5.2"],
   // Show the competition banner on the home page (false hides it)
   competitionBanner: true,
   // Paste your links here. Any left empty are hidden.
@@ -59,6 +61,7 @@ window.GAMES = [
     status: "playable",
     genre: "Character creator",
     engine: "Three.js",
+    model: "Opus 5.6",
     tagline: "Build a realistic person, from face shape to shoes.",
     description: [
       "Start from one of twelve people or shuffle a new one, then shape the face, skin, eyes, hair, beard, make-up, height, build and clothes. Click any part of the person to edit it.",
