@@ -15,7 +15,7 @@ Then commit and push. GitHub Pages updates in about a minute.
 
 ## Where the games live
 
-- **Already on GitHub Pages:** FTA 6, Steelbind and Flynnland each publish from their own public repo.
+- **Already on GitHub Pages:** FTA 6 and Steelbind each publish from their own public repo.
 - **On itch.io:** upload a web build with butler (`C:\Dev\tools\butler\butler.exe`):
 
   ```

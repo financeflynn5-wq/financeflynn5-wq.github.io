@@ -17,9 +17,8 @@ window.SITE = {
   name: "Flynn's Games",
   tagline: "Games I build live on stream. Play them free in your browser.",
   // The big spotlight card at the top of the home page (a game id from the list below)
-  // Polar Penguin Fight until midnight Eastern tonight (its launch day), then The Daily Swing from then on.
   // To change it, set this to just one game id, like: featured: "daily-swing",
-  featured: Date.now() < Date.parse("2026-11-29T05:00:00Z") ? "polar-penguin-fight" : "daily-swing",
+  featured: "daily-swing",
   // Show the competition banner on the home page (false hides it)
   competitionBanner: true,
   // Paste your links here. Any left empty are hidden.
@@ -92,24 +91,6 @@ window.GAMES = [
     colors: ["#ff4f7b", "#ffb347"],
   },
   {
-    id: "polar-penguin-fight",
-    title: "Polar Penguin Fight",
-    status: "playable",
-    genre: "Snowball fight · Multiplayer",
-    engine: "Three.js",
-    tagline: "Push snow, build forts, pack snowballs and splat the other team.",
-    description: [
-      "A team snowball fight on islands of real, pushable snow. Plow it into walls, dig tunnels, pack snowballs and stash them at your base, then splat the other team. Bots fill every empty slot.",
-      "Three modes: Team Deathmatch on Frostbite Bay, Conquest on Glacier Gap and Breakthrough on Peppermint Pass. Play as a Penguin, a Polar Bear or a Yeti, ride snowmobiles, the snowplow and the snow catapult tank, and grab the Hot Chocolate Blaster, the Freeze Soaker or the Candy Cane Blade.",
-      "Press Play online to join a match with everyone else who's on.",
-    ],
-    controls: "WASD to move, mouse to aim, left click to throw, right click to push snow, F to pack snowballs, E to grab and to hop on vehicles.",
-    play: "https://penguin.5-222-13-73.sslip.io/",
-    embed: true,
-    image: "img/polar-penguin-fight.jpg",
-    colors: ["#8fc6ff", "#ff8a4c"],
-  },
-  {
     id: "steelbind",
     title: "Steelbind",
     status: "playable",
@@ -124,23 +105,6 @@ window.GAMES = [
     embed: true,
     image: "img/steelbind.jpg",
     colors: ["#c9a24a", "#3b2a14"],
-  },
-  {
-    id: "flynnland",
-    title: "Flynnland",
-    status: "playable",
-    genre: "Dark fantasy RPG",
-    engine: "Three.js",
-    tagline: "First-person dark medieval, with D&D dice under the hood.",
-    description: [
-      "Real-time sword-and-shield combat and sneaking, with hidden dice deciding how well things land and whether you're noticed.",
-      "Make your own Oathwarden and play through the episodes of The Drowned Oath.",
-    ],
-    controls: "WASD to move, left click to swing, right click to raise your shield.",
-    play: "https://financeflynn5-wq.github.io/flynnland-play/",
-    embed: true,
-    image: "img/flynnland.jpg",
-    colors: ["#5a4632", "#0f0c0a"],
   },
   {
     id: "marker-panic",

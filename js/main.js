@@ -72,7 +72,6 @@
         <nav class="nav-links">
           <a href="./#games" class="hide-sm">Games</a>
           <a href="competition.html" class="comp-link${document.body.dataset.page === "competition" ? " on" : ""}"><span class="hide-sm">Flynn </span>Jam 2</a>
-          <a href="benchmark.html" class="bench-link${document.body.dataset.page === "benchmark" ? " on" : ""}"><span class="hide-sm">BattleBot </span>Benchmark</a>
           ${socialLinks("")}
         </nav>
       </div>`;
@@ -200,7 +199,6 @@
   function gamePage() {
     let id = new URLSearchParams(location.search).get("id");
     if (id === "daily-putt") id = "daily-swing"; // the game's old name: keep old links working
-    if (id === "battlebot-benchmark") { location.replace("benchmark.html"); return; } // moved to its own tab
     const g = GAMES.find((x) => x.id === id);
     const main = document.getElementById("game");
     if (!g) {
@@ -284,31 +282,4 @@
   if (document.body.dataset.page === "home") home();
   if (document.body.dataset.page === "game") gamePage();
   if (document.body.dataset.page === "competition") reveal();
-  if (document.body.dataset.page === "benchmark") {
-    document.querySelectorAll("[data-link]").forEach((el) => {
-      const url = SITE.links?.[el.dataset.link];
-      if (url) el.href = url;
-      else el.hidden = true;
-    });
-    // Chart tooltips (hover, or focus with the keyboard)
-    const tip = document.getElementById("ch-tip");
-    if (tip) {
-      const show = (el, x, y) => {
-        tip.textContent = el.dataset.tip;
-        tip.hidden = false;
-        const w = tip.offsetWidth, h = tip.offsetHeight;
-        tip.style.left = Math.max(8, Math.min(innerWidth - w - 8, x + 14)) + "px";
-        tip.style.top = Math.max(8, y - h - 12) + "px";
-      };
-      const hide = () => (tip.hidden = true);
-      document.querySelectorAll("[data-tip]").forEach((el) => {
-        el.addEventListener("pointermove", (e) => { e.stopPropagation(); show(el, e.clientX, e.clientY); });
-        el.addEventListener("pointerleave", hide);
-        el.addEventListener("focus", () => { const r = el.getBoundingClientRect(); show(el, r.left + r.width / 2, r.top); });
-        el.addEventListener("blur", hide);
-      });
-      addEventListener("scroll", hide, { passive: true });
-    }
-    reveal();
-  }
 })();
