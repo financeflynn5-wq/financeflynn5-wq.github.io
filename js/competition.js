@@ -33,7 +33,7 @@ window.COMPETITION = {
   overlayStreams: "5 streams",
   previousJam: "the first Flynn Jam",
   channel: "#competition-submissions",
-  channelLink: "https://discord.gg/HPaxnN8QR",
+  channelLink: "https://discord.gg/CCHXj3mSJc",
 };
 
 (function () {
