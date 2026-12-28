@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moonlit Irish jig</title>
+<meta name="description" content="One dancer, four jigs, three minutes. It only gets faster.">
+<meta property="og:title" content="Moonlit Irish jig">
+<meta property="og:description" content="One dancer, four jigs, three minutes. It only gets faster.">
+<meta property="og:image" content="https://financeflynn5-wq.github.io/img/irish-jig.jpg">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Almendra:wght@700&display=swap">
+<style>
+:root{color-scheme:dark;--gold:#f0bd6a;--ink:#f6ecd9;--night:#040a0c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--night);color:var(--ink);font:500 16px/1.4 "Alegreya Sans",system-ui,sans-serif}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}#view:active{cursor:grabbing}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px;padding:0 12px;border-radius:6px}
+button:focus-visible,#track:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+#intro{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:clamp(20px,5vw,64px);background:linear-gradient(to top,rgba(4,10,12,.86),rgba(4,10,12,0) 58%);transition:opacity .7s;pointer-events:none}
+body:not(.ready) #intro{background:var(--night)}
+#intro>*{pointer-events:auto}#intro.gone{opacity:0;visibility:hidden;transition:opacity .7s,visibility 0s .7s}
+h1{font:700 clamp(40px,7vw,76px)/1 Almendra,Georgia,serif;margin:0 0 10px;text-wrap:balance}
+#intro p{margin:0 0 22px;max-width:44ch;font-size:18px;color:#d9cdb8}
+#go,#again{background:var(--gold);color:#1c1204;font-weight:700;font-size:19px;padding:0 28px;min-height:54px;border-radius:8px}#go:hover,#again:hover{background:#ffd48a}
+#load{width:min(320px,80vw)}#load div{height:3px;background:#24322f;margin-top:10px;border-radius:2px;overflow:hidden}#fill{display:block;height:100%;background:var(--gold);transform:scaleX(0);transform-origin:0 0;transition:transform .3s}
+#bar{position:fixed;left:0;right:0;bottom:0;padding:44px clamp(12px,3vw,32px) 10px;background:linear-gradient(to top,rgba(4,10,12,.88),rgba(4,10,12,0));transition:opacity .4s;pointer-events:none}#bar>*{pointer-events:auto}
+.quiet #bar{opacity:0}.quiet #view{cursor:none}
+#top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:17px}#now{font-weight:700}#clock{font-variant-numeric:tabular-nums;color:#d9cdb8}
+#track{position:relative;height:28px;cursor:pointer;touch-action:none;border-radius:4px}#track::before,#pos{content:"";position:absolute;left:0;top:12px;height:4px;border-radius:2px}#track::before{right:0;background:rgba(246,236,217,.28)}#pos{background:var(--gold);width:0}
+#track i{position:absolute;top:8px;width:2px;height:12px;background:var(--ink)}
+#row{display:flex;flex-wrap:wrap;gap:2px 18px;align-items:center}
+#row>div{display:flex;align-items:center}#row button{padding:0 10px}#row button:hover{color:#ffd48a}
+[aria-pressed=true]:not(#snd){color:var(--gold);text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px}
+#play{width:48px;padding:0!important;display:grid;place-items:center}#play::before{content:"";border-left:17px solid;border-block:10px solid transparent;margin-left:4px}#play[data-on="1"]::before{border:solid;border-width:0 6px;width:18px;height:20px;margin:0}
+.end{margin-left:auto}
+#done{position:fixed;left:50%;top:9%;transform:translateX(-50%)}
+@media(max-width:640px){#row{gap:0 6px}#row button{padding:0 7px}.end{margin-left:0}#full{display:none}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/build/three.module.min.js","three/addons/":"./vendor/jsm/"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="An Irish dancer performing a jig on a moonlit stage"></canvas>
+<div id="intro">
+  <h1>Moonlit Irish jig</h1>
+  <p>One dancer, four jigs, three minutes. It starts brisk and only gets faster. Best with the sound on.</p>
+  <div id="load"><span id="msg">Loading three.js</span><div><span id="fill"></span></div></div>
+  <button id="go" hidden>Start the jig</button>
+</div>
+<div id="done" hidden><button id="again">Dance it again</button></div>
+<div id="bar" hidden>
+  <div id="top"><span id="now"></span><span id="clock"></span></div>
+  <div id="track" role="slider" tabindex="0" aria-label="Position in the dance" aria-valuemin="0" aria-valuemax="173" aria-valuenow="0"><div id="pos"></div></div>
+  <div id="row">
+    <button id="play" aria-label="Pause" data-on="1"></button>
+    <div role="group" aria-label="Speed"><button data-rate="1" aria-pressed="true">Full speed</button><button data-rate="0.5" aria-pressed="false">Half</button><button data-rate="0.25" aria-pressed="false">Quarter</button></div>
+    <div role="group" aria-label="Camera"><button data-cam="director" aria-pressed="true">Director</button><button data-cam="front" aria-pressed="false">Front</button><button data-cam="feet" aria-pressed="false">Feet</button><button data-cam="free" aria-pressed="false">Free</button></div>
+    <div class="end"><button id="snd" aria-pressed="true">Sound on</button><button id="full">Full screen</button></div>
+  </div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

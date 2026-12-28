@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One Unbroken Line</title>
+<meta name="description" content="Every ancestor you&#x27;ve ever had, from the first cell to you.">
+<meta property="og:title" content="One Unbroken Line">
+<meta property="og:description" content="Every ancestor you&#x27;ve ever had, from the first cell to you.">
+<meta property="og:image" content="https://financeflynn5-wq.github.io/img/unbroken-line.jpg">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,300..500;1,6..72,300..500&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<script type="module" src="js/main.js"></script>
+</head>
+<body>
+<canvas id="view" aria-label="3D creature. Drag to turn it, scroll or pinch to zoom."></canvas>
+<div class="shade" aria-hidden="true"></div>
+
+<section id="intro">
+  <h1>One Unbroken Line</h1>
+  <p>Every ancestor you have ever had survived long enough to leave a child. Watch one body change from the first cell into you, and then into what might follow.</p>
+  <button id="start"><span class="load">Growing the first cell</span><span class="go">Play from the beginning</span></button>
+  <p class="fine">Three minutes to today, two more for the next billion years. Drag the creature to turn it.</p>
+</section>
+
+<section id="read" aria-live="off">
+  <p id="year"><span id="num"></span> <span id="unit"></span></p>
+  <div id="card">
+    <h2 id="title"></h2>
+    <p id="name"></p>
+    <p id="text"></p>
+    <p id="guess" hidden>Speculation. The names are invented.</p>
+  </div>
+  <p class="meta">Real size, about <b id="size"></b></p>
+</section>
+
+<footer id="deck">
+  <div id="changing"><span id="change"></span><i><b id="prog"></b></i></div>
+  <div class="row">
+    <div class="keys">
+      <button id="prev" aria-label="Previous stage"><svg viewBox="0 0 24 24"><path d="M17 6v12l-8-6zM7 6v12"/></svg></button>
+      <button id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path class="p1" d="M8 5.5v13l10.5-6.5z"/><path class="p2" d="M9 6v12M15 6v12"/></svg></button>
+      <button id="next" aria-label="Next stage"><svg viewBox="0 0 24 24"><path d="M7 6v12l8-6zM17 6v12"/></svg></button>
+    </div>
+    <div id="line" role="slider" tabindex="0" aria-label="Time" aria-valuemin="0" aria-valuemax="300" aria-valuenow="0">
+      <div id="track">
+        <div class="past"></div><div class="ahead"></div><div class="done"></div><div id="ticks"></div><div class="knob"></div>
+        <div id="tip" hidden><div id="thumb"></div><span id="tipt"></span><span id="tipy"></span></div>
+      </div>
+      <div class="eras" aria-hidden="true"><span style="left:0">Single cells</span><span style="left:15.3%">In the sea</span><span style="left:29.6%">Onto land</span><span style="left:44.5%">Mammals</span><span class="today" style="left:60%">Today</span><span class="r" style="right:0">In a billion years</span></div>
+    </div>
+    <div class="keys more">
+      <button id="rate" aria-label="Speed 1 times">1×</button>
+      <button id="sound" aria-label="Sound" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 10v4h3l4 3.5v-11L8 10z"/><path class="w" d="M15.5 9.5a4 4 0 0 1 0 5M18 7a8 8 0 0 1 0 10"/><path class="x" d="M16 10l4 4M20 10l-4 4"/></svg></button>
+      <button id="hide" aria-label="Hide the text and controls"><svg viewBox="0 0 24 24"><path d="M3.5 12S6.5 6.5 12 6.5 20.5 12 20.5 12 17.5 17.5 12 17.5 3.5 12 3.5 12zM5 19L19 5"/></svg></button>
+      <button id="full" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M5 9.5V5h4.5M19 9.5V5h-4.5M5 14.5V19h4.5M19 14.5V19h-4.5"/></svg></button>
+    </div>
+  </div>
+</footer>
+<button id="home">Back to the guided view</button>
+<div id="fail" hidden><p id="failt">This page needs WebGL 2 to draw in 3D, and this browser has it turned off or does not support it. Try a current version of Chrome, Edge, Firefox or Safari.</p></div>
+</body>
+</html>

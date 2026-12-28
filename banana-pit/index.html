@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Banana pit</title>
+<meta name="description" content="Order up to a million bananas. Jump in.">
+<meta property="og:title" content="Banana Pit">
+<meta property="og:description" content="Order up to a million bananas. Jump in.">
+<meta property="og:image" content="https://financeflynn5-wq.github.io/img/banana-pit.jpg">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@700&family=Gaegu:wght@700&family=Figtree:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#fffaf0;--yel:#ffd23c;--panel:rgba(24,22,18,.82)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#b9566a;color:var(--ink);font:500 16px/1.4 Figtree,system-ui,sans-serif}
+body[data-mode=play] #c{cursor:none}#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:0}
+#load{position:fixed;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px;background:#b9566a;transition:opacity .6s}#load.go{opacity:0;pointer-events:none}#load[hidden]{display:none}
+#lt{font:700 clamp(40px,8vw,76px)/1 'Cabin Sketch',Figtree,sans-serif;color:var(--yel)}#ls{max-width:46ch}#bar{width:min(340px,70vw);height:10px;border-radius:5px;background:#8d3d4e;overflow:hidden}#fill{height:100%;width:0;background:var(--yel);transition:width .3s}#bar[hidden]{display:none}
+#panel{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:2;width:min(860px,calc(100vw - 24px));background:var(--panel);border-radius:16px;padding:16px 18px;transition:opacity .25s,transform .25s}
+#form{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) auto;gap:18px;align-items:end;margin:0}label{display:block;font-size:14px;margin-bottom:5px;color:#e9dfc8}
+#amt{width:100%;height:52px;border:0;border-radius:10px;background:#fffaf0;color:#231d10;font:700 28px/1 Figtree,sans-serif;padding:0 14px;font-variant-numeric:tabular-nums}
+#siz{display:block;width:100%;height:52px;margin:0;accent-color:var(--yel);background:none}
+button{font:700 16px/1 Figtree,sans-serif;border:0;border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;color:var(--ink);background:#4a4337}button:hover{background:#5c5445}#go{height:52px;padding:0 26px;font-size:19px;background:#d3200f;color:#fff}#go:hover{background:#ea2c19}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.row .sp{flex:1}#cap{margin:8px 0 0;font-size:14px;color:var(--yel)}#cap[hidden]{display:none}
+body[data-mode=play] #panel{opacity:0;pointer-events:none;transform:translate(-50%,20px);visibility:hidden}
+#hint{position:fixed;left:50%;bottom:36px;transform:translateX(-50%);z-index:1;text-align:center;text-shadow:0 1px 6px #000c,0 0 2px #000a;font-size:17px;width:max-content;max-width:92vw}#hint b{color:var(--yel)}#hint i{display:inline-block;width:14px}
+#dot{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 3px #0009;opacity:.8;z-index:1;transition:transform .12s,background .12s}#dot.on{transform:scale(2.1);background:var(--yel)}body[data-mode=order] #dot,body[data-mode=order] #hint,.nohud #hint,.nohud #dot,.nohud #stat{display:none}
+#stat{position:fixed;left:18px;top:14px;z-index:1;font-weight:700;font-size:18px;text-shadow:0 1px 5px #000b;font-variant-numeric:tabular-nums}#perf{position:fixed;right:14px;top:14px;z-index:1;font:500 13px/1.4 ui-monospace,monospace;text-shadow:0 1px 3px #000}
+@media(max-width:680px){#form{grid-template-columns:minmax(0,1fr) auto}#form>div:nth-child(2){grid-row:2;grid-column:1/-1}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/webgpu":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.webgpu.js","three/tsl":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.tsl.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+</head>
+<body data-mode="order">
+<canvas id="c" tabindex="-1" aria-label="Banana pit"></canvas>
+<div id="load"><div id="lt">Banana pit</div><div id="bar"><div id="fill"></div></div><div id="ls" role="status">Loading</div></div>
+<div id="stat"></div><div id="perf"></div><div id="dot"></div><div id="hint"></div>
+<div id="panel"><form id="form">
+<div><label for="amt">How many bananas</label><input id="amt" inputmode="numeric" autocomplete="off" value="100,000"></div>
+<div><label for="siz">Size: <span id="szl">Regular, 20 cm</span></label><input id="siz" type="range" min="-1" max="2" step="0.01" value="0"></div>
+<button id="go" type="submit">Drop them</button></form>
+<p id="cap" hidden>One drop holds up to 1,000,000. Press the button again for more.</p>
+<div class="row"><button type="button" data-n="100">100</button><button type="button" data-n="10000">10,000</button><button type="button" data-n="100000">100,000</button><button type="button" data-n="1000000">1,000,000</button><span class="sp"></span><button type="button" id="drain">Empty the pit</button><button type="button" id="walk">Walk around</button></div></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

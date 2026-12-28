@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A Hundred Hands</title>
+<meta name="description" content="You&#x27;re ten metres tall with a hundred stretchy arms. The whole town is within reach.">
+<meta property="og:title" content="A Hundred Hands">
+<meta property="og:description" content="You&#x27;re ten metres tall with a hundred stretchy arms. The whole town is within reach.">
+<meta property="og:image" content="https://financeflynn5-wq.github.io/img/hundred-hands.jpg">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","rapier":"./vendor/rapier.mjs"}}</script>
+<style>
+@font-face{font-family:Caprasimo;src:url(font/caprasimo.woff2);font-display:swap}
+@font-face{font-family:Figtree;src:url(font/figtree.woff2);font-weight:300 900;font-display:swap}
+:root{color-scheme:dark;--ink:#0f2340;--paper:#fffaf0;--red:#d8392b;--sun:#ffc233}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#7fb4d6;color:var(--paper);font:500 16px/1.45 Figtree,system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+button{font:650 16px Figtree,system-ui,sans-serif;color:var(--ink);background:var(--paper);border:0;border-radius:10px;min-height:44px;padding:0 16px;cursor:pointer}
+button:hover{background:#fff}button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+h1{font:400 clamp(44px,8.4vw,96px)/.92 Caprasimo,Georgia,serif;margin:0;text-shadow:0 3px 0 #0f234055,0 10px 40px #0f234088}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:16px;padding:clamp(20px,5vw,64px);background:linear-gradient(75deg,#0f2340d9 0,#0f234088 34%,#0f234000 62%);transition:opacity .5s;overflow:auto}
+#start.off{opacity:0;pointer-events:none}#start p{margin:0;max-width:33em;font-size:17px;text-shadow:0 1px 8px #0f2340}
+#go{background:var(--red);color:#fff;font:400 24px Caprasimo,Georgia,serif;padding:0 34px;min-height:60px;border-radius:14px;align-self:flex-start;box-shadow:0 5px 0 #8c1c12}#go:hover{background:#e8493a}#go:active{transform:translateY(3px);box-shadow:0 2px 0 #8c1c12}#go:disabled{background:#0f2340cc;box-shadow:none;cursor:default;min-width:270px;position:relative;overflow:hidden;font:650 16px Figtree,system-ui}
+#go i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--red);z-index:0;transition:width .3s}#go b{position:relative;font-weight:inherit}
+#keys{display:grid;grid-template-columns:repeat(2,max-content);gap:4px 22px;margin:0;font-size:15px;text-shadow:0 1px 6px #0f2340}#keys div{display:flex;gap:9px;align-items:center}
+kbd{font:700 13px Figtree,system-ui;background:var(--paper);color:var(--ink);border-radius:5px;padding:2px 7px;min-width:25px;text-align:center;box-shadow:0 2px 0 #0008;text-shadow:none;white-space:nowrap}
+#row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}#row select{font:600 15px Figtree,system-ui;min-height:44px;border-radius:10px;border:0;padding:0 12px;background:#0f2340cc;color:var(--paper)}
+#hud{opacity:0;transition:opacity .4s;pointer-events:none}.play #hud{opacity:1}
+#cross{position:fixed;left:50%;top:50%;width:26px;height:26px;margin:-13px;border:2.5px solid #fffc;border-radius:50%;box-shadow:0 0 0 1px #0004,inset 0 0 0 1px #0004;transition:transform .12s,border-color .12s}#cross:after{content:"";position:absolute;inset:8px;background:#fff;border-radius:50%}#cross.hot{border-color:var(--sun);transform:scale(1.35)}#cross.down,#cross.hot.down{transform:scale(.75)}
+#what{position:fixed;left:50%;top:calc(50% + 26px);transform:translateX(-50%);font-weight:650;text-shadow:0 1px 5px #000a;white-space:nowrap}
+#pow{position:fixed;left:50%;top:50%;width:66px;height:66px;margin:-33px;border-radius:50%;opacity:0;background:conic-gradient(var(--red) calc(var(--p,0)*360deg),#0f234066 0);mask:radial-gradient(circle,#0000 25px,#000 26px);-webkit-mask:radial-gradient(circle,#0000 25px,#000 26px)}#pow.on{opacity:1}
+#tag{position:fixed;left:0;top:0;margin:-34px 0 0 14px;background:var(--sun);color:var(--ink);font-weight:750;font-size:14px;border-radius:7px;padding:2px 8px;white-space:nowrap;transform-origin:0 100%;opacity:0}
+#side{position:fixed;right:14px;top:50%;transform:translateY(-50%);width:98px;height:min(66vh,520px);background:#0f2340b8;border-radius:16px;padding:8px 6px 4px;display:flex;flex-direction:column;align-items:center;pointer-events:auto}
+#side p{margin:0;font-size:14px;line-height:1.2;text-align:center}#side p b{display:block;font:400 25px/1 Caprasimo,Georgia,serif}#hands{flex:1;min-height:0;width:100%;cursor:pointer}
+#pick{display:none}.board #side{right:50%;transform:translate(50%,-50%);width:min(430px,94vw);height:min(94vh,860px);background:#0f2340f0;padding:14px}.board #side>p{font-size:15px}.board #pick{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding-top:8px}.board #pick button{min-height:40px;padding:0 12px;font-size:14px}.board #cross,.board #what,.board #gcard,.board~#hint{opacity:0}.board #hint{display:none}.board #toasts{z-index:2}
+#gcard{position:fixed;left:14px;top:14px;width:270px;background:#0f2340b8;border-radius:14px;padding:11px 14px;pointer-events:auto;cursor:pointer}#gcard>div{display:flex;justify-content:space-between;gap:10px;font-weight:650}#gn{opacity:.75;font-weight:500;white-space:nowrap}#gcard u{display:block;height:5px;border-radius:3px;background:#fff3;margin-top:8px;overflow:hidden}#gbar{display:block;height:100%;background:var(--sun);width:0;transition:width .3s}
+#goals{list-style:none;margin:10px 0 0;padding:0;display:none;font-size:15px}#gcard.open #goals{display:block}#goals li{display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-top:1px solid #fff2}#goals b{font-weight:600;opacity:.8;white-space:nowrap}#goals .done{opacity:.55;text-decoration:line-through}
+#hint{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:var(--paper);color:var(--ink);font-weight:600;padding:9px 16px;border-radius:11px;opacity:0;transition:opacity .25s;max-width:min(92vw,620px);text-align:center;width:max-content}#hint.on{opacity:1}
+#toasts{position:fixed;left:50%;top:18px;transform:translateX(-50%);display:grid;gap:8px;justify-items:center}#toasts div{background:var(--red);color:#fff;border-radius:14px;padding:10px 22px;text-align:center;animation:pop .45s cubic-bezier(.2,1.6,.4,1);transition:opacity .5s}#toasts .off{opacity:0}#toasts b{display:block;font:400 22px/1.15 Caprasimo,Georgia,serif}@keyframes pop{from{transform:scale(.5);opacity:0}}
+#touch{display:none}.touch #touch{display:block}.touch #hint{bottom:auto;top:92px}#touch>*{position:fixed;pointer-events:auto}#touch button{width:64px;height:64px;border-radius:50%;padding:0;font-size:14px;background:#fffaf0d0}#pad{left:18px;bottom:20px;width:124px;height:124px;border-radius:50%;background:#0f234077;border:2px solid #fff6}#pad i{position:absolute;left:37px;top:37px;width:46px;height:46px;border-radius:50%;background:#fffaf0d0}
+.touch #side{width:70px;height:46vh;right:8px;top:34%}.touch #keys{display:none}#tk{display:none}.touch #tk{display:block}
+@media(max-width:760px){#keys{grid-template-columns:repeat(2,max-content);font-size:14px;gap:5px 14px}#gcard{width:220px;font-size:14px}}@media(max-width:520px){#keys{grid-template-columns:1fr}}@media(max-height:640px){#keys{font-size:13.5px;gap:2px 18px}#start{gap:10px;padding-block:18px}h1{font-size:46px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Game view"></canvas>
+<div id="hud">
+  <div id="gcard" role="button" aria-label="Goals"><div><span id="gsum"></span><span id="gn"></span></div><u><i id="gbar"></i></u><ul id="goals"></ul></div>
+  <div id="pow"></div><div id="cross"></div><div id="what"></div><div id="tag"></div>
+  <div id="side"><p><b id="busy">0</b>of 100 full</p><canvas id="hands" aria-label="Arm board"></canvas><div id="pick"><button id="pL">Left 50</button><button id="pR">Right 50</button><button id="pA">All 100</button><button id="pF">Empty hands</button><button id="p1">Just one</button><button id="pX">Done</button></div></div>
+  <div id="touch"><div id="pad"><i></i></div><button id="tG" style="right:88px;bottom:96px;width:78px;height:78px;font-size:17px">Grab</button><button id="tT" style="right:18px;bottom:84px">Throw</button><button id="tJ" style="right:92px;bottom:20px">Jump</button><button id="tF" style="right:18px;bottom:12px">Grab all</button><button id="tW" style="left:150px;bottom:20px">Climb</button><button id="tS" style="left:150px;bottom:94px">Show off</button></div>
+</div>
+<div id="hint" role="status"></div><div id="toasts" role="status"></div>
+<div id="start">
+  <h1>A Hundred<br>Hands</h1>
+  <p id="lead">You are ten metres tall with a hundred elastic arms and a thousand fingers. The whole town is within reach.</p>
+  <div id="keys"></div><p id="tk">Left stick walks. Drag anywhere to look. Hold Grab to hang on and swing. Tap the strip of hands to choose an arm.</p>
+  <div id="row"><button id="go" disabled><i></i><b>Opening the town</b></button><label><select id="qual" aria-label="Graphics quality"><option value="auto">Graphics: automatic</option><option value="ultra">Graphics: highest</option><option value="high">Graphics: high</option><option value="medium">Graphics: medium</option><option value="low">Graphics: low</option></select></label><button id="mute">Sound on</button></div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

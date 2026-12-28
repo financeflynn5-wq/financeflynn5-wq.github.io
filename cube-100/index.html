@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cube to 100 dimensions</title>
+<meta name="description" content="Start with a square. Add a dimension. Keep going to 100.">
+<meta property="og:title" content="Cube to 100 dimensions">
+<meta property="og:description" content="Start with a square. Add a dimension. Keep going to 100.">
+<meta property="og:image" content="https://financeflynn5-wq.github.io/img/cube-100.jpg">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=STIX+Two+Text:ital,wght@0,400;0,500;1,400&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#031011;--ink:#f3ece1;--soft:#b9cac6;--line:#f3ece12b;--hot:#ff9a5c;--math:"STIX Two Text","STIX Two Math",Cambria,Georgia,serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);overflow:hidden}
+body{font:16px/1.5 Figtree,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline-offset:-4px}
+canvas.held{cursor:grabbing}
+button{font:500 15px/1 Figtree,system-ui,sans-serif;color:inherit;background:none;border:0;min-height:44px;padding:0 12px;border-radius:8px;cursor:pointer;white-space:nowrap}
+button:hover{background:#f3ece114}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+
+[hidden]{display:none!important}
+#read{position:fixed;left:max(28px,3.2vw);top:max(20px,3.4vh);width:clamp(330px,21vw,420px);z-index:1;pointer-events:none;text-shadow:0 0 14px #031011,0 0 4px #031011}
+h1{font:400 1em var(--math);margin:0}
+#num{display:block;font-size:clamp(96px,17vh,168px);line-height:.86;letter-spacing:-.035em;margin-left:-.04em;font-variant-numeric:lining-nums tabular-nums}
+#name{display:block;font-size:30px;line-height:1.15;margin-top:12px}
+#read::before,#top::before{content:"";pointer-events:none;position:absolute;inset:-60px -70px -40px -80px;z-index:-1;background:radial-gradient(closest-side,#031011e8 55%,#03101100);opacity:0;transition:opacity .3s}
+.close #read::before,.close #top::before{opacity:1}
+#say{margin:10px 0 0;min-height:6em;text-wrap:pretty}
+dl{margin:14px 0 0;border-top:1px solid var(--line)}
+dl div{padding:7px 0;border-bottom:1px solid var(--line)}
+dt{color:var(--soft);font-size:14px;line-height:1.3}
+dd{margin:0;font:400 19px/1.25 var(--math);font-variant-numeric:lining-nums tabular-nums;overflow-wrap:anywhere}
+dd.long{font-size:15.5px}
+sup{font-size:.68em;line-height:0;vertical-align:.45em}
+#drawn{margin:12px 0 0;color:var(--soft);font-size:14px;line-height:1.45}
+
+#top{position:fixed;z-index:2;right:max(16px,2.4vw);top:max(12px,2vh)}
+#top button{color:var(--soft)}#top button:hover{color:var(--ink)}
+#bar{pointer-events:none;z-index:1;position:fixed;left:0;right:0;bottom:0;padding:26px max(28px,3.2vw) 14px;background:linear-gradient(#03101100,#031011e6 45%)}
+#track,#keys{pointer-events:auto}
+#track{position:relative;height:50px}
+#track input{position:absolute;inset:0 0 auto;width:100%;height:28px;margin:0;appearance:none;-webkit-appearance:none;background:none;cursor:pointer;z-index:1}
+#track input::-webkit-slider-runnable-track{height:28px;background:linear-gradient(var(--ink),var(--ink)) 0 50%/var(--at,0%) 2px no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 2px no-repeat}
+#track input::-moz-range-track{height:28px;background:linear-gradient(var(--ink),var(--ink)) 0 50%/var(--at,0%) 2px no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 2px no-repeat}
+#track input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:5px;border-radius:50%;background:var(--hot);border:0}
+#track input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--hot);border:0}
+#ticks button{position:absolute;top:20px;min-height:30px;min-width:28px;padding:6px 4px 0;transform:translateX(-50%);font:400 16px/1 var(--math);color:var(--soft)}
+#ticks button::before{content:"";position:absolute;left:50%;top:-9px;height:7px;width:1px;background:var(--soft)}
+#ticks button.on{color:var(--ink)}
+#keys{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;margin-top:2px}
+#play{background:var(--ink);color:#0a1a1b;min-width:96px;font-weight:600}
+#play:hover{background:#fff}
+#opts{display:flex;flex-wrap:wrap;margin-left:auto;gap:2px}
+[aria-pressed]{color:var(--soft)}
+[aria-pressed]::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;box-shadow:inset 0 0 0 1.5px var(--soft)}
+[aria-pressed=true]{color:var(--ink)}
+[aria-pressed=true]::before{background:var(--hot);box-shadow:none}
+#more{display:none}
+#hint{position:fixed;right:max(28px,3.2vw);bottom:calc(var(--barh,150px) + 4px);margin:0;color:var(--soft);font-size:15px;pointer-events:none;transition:opacity .6s}
+#hint.gone{opacity:0}
+#lost,#load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;color:var(--soft)}
+
+dialog{scrollbar-color:#b9cac6 #0b2526;max-width:min(620px,calc(100vw - 32px));max-height:calc(100dvh - 48px);overflow:auto;border:0;border-radius:14px;padding:26px 30px 30px;background:#0b2526;color:var(--ink)}
+dialog::backdrop{background:#020b0ccc}
+dialog h2{font:400 32px/1.1 var(--math);margin:0 0 14px}
+dialog h3{font:600 16px/1.4 Figtree,system-ui,sans-serif;margin:18px 0 2px}
+dialog p{margin:0;max-width:62ch}
+dialog button{position:sticky;top:-10px;float:right;margin:-8px -12px 0 0;background:var(--ink);color:#0a1a1b}dialog button:hover{background:#fff}
+dialog::after{content:"";display:block;position:sticky;bottom:-30px;height:44px;margin:0 -30px -30px;background:linear-gradient(#0b252600,#0b2526)}
+body.bare #read,body.bare #bar,body.bare #top,body.bare #hint{display:none}
+#fail{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center}
+#fail[hidden]{display:none}
+
+@media(min-width:1700px) and (min-height:860px){#say{font-size:19px}dd{font-size:23px}dd.long{font-size:18px}dt,#drawn{font-size:16px}#name{font-size:36px}}
+/* Tighter windows: the switches move into a pop-up so the cube keeps its room. */
+@media(max-width:1230px),(max-height:560px){
+  #more{display:inline-block}#opts{display:none}
+  #bar.open #opts{display:grid;position:absolute;right:16px;bottom:calc(100% - 20px);margin:0;padding:8px;border-radius:12px;background:#0b2526;box-shadow:0 12px 40px #000a;pointer-events:auto}
+  #opts button{text-align:left;min-width:220px}
+}
+@media(max-height:760px){#num{font-size:92px}#say{min-height:0;font-size:15px}dl div{padding:4px 0}#drawn{font-size:13px}#name{font-size:25px;margin-top:6px}}
+@media(max-height:680px){dl .x{display:none}}
+@media(max-width:899px) and (min-height:561px){
+  #read{left:16px;right:16px;top:12px;width:auto;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:16px}
+  h1{display:contents}
+  #num{font-size:84px;grid-row:1/3}
+  #name{font-size:22px;margin:4px 0 0;align-self:end}
+  dl{margin:2px 0 0;border:0;grid-area:2/2;display:flex;flex-wrap:wrap;gap:0 14px;align-self:start}
+  dl div,dl div:nth-child(n){padding:0;border:0}dl .x{display:none}dt,dd{display:inline;font-size:14px}dd,dd.long{font-size:15px}
+  #say{grid-area:3/1/4/3;min-height:0;font-size:15px;line-height:1.4}
+  #drawn{display:none}
+  #top{top:auto;bottom:calc(var(--barh,150px) - 6px);right:4px;display:flex}#top button{font-size:14px}
+  #hint span{display:none}#hint{right:auto;left:16px;font-size:14px;bottom:calc(var(--barh,150px) + 6px)}
+}
+@media(max-width:899px),(max-height:560px){#bar{padding:16px 16px 8px}#keys button{padding:0 9px}#play{min-width:78px}#speed span{display:none}}
+@media(max-height:560px){
+  #read{left:16px;top:8px;width:min(270px,34vw)}#num{font-size:64px}#name{font-size:20px;margin-top:4px}#say{font-size:14px;line-height:1.35;margin-top:4px}
+  dl{margin-top:6px}dl div{padding:2px 0}dd,dd.long{display:inline;font-size:15px}dt{display:inline}#drawn{display:none}
+  #hint{display:none}
+}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.module.js","three/addons/":"./lib/addons/"}}</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" role="img" aria-label="The cube. Drag to turn it, scroll or pinch to zoom."></canvas>
+
+<section id="read">
+  <h1><span id="num">2</span><span id="name">Square</span></h1>
+  <p id="say">A square: four corners, four edges, two directions to move in.</p>
+  <dl>
+    <div><dt>Corners</dt> <dd id="f0">4</dd></div>
+    <div><dt>Edges</dt> <dd id="f1">4</dd></div>
+    <div class="x"><dt>Square faces</dt> <dd id="f2">1</dd></div>
+    <div class="x"><dt>Corner to opposite corner</dt> <dd id="f3">1.414 × the side</dd></div>
+  </dl>
+  <p id="drawn"></p>
+</section>
+
+<nav id="top"><button id="reset">Reset view</button><button id="how">How it works</button></nav>
+
+<section id="bar" aria-label="Playback">
+  <div id="track"><input id="scrub" type="range" min="0" max="1" step="0.0001" value="0" aria-label="Dimension"><div id="ticks"></div></div>
+  <div id="keys">
+    <button id="play">Play</button>
+    <button id="prev" title="One dimension down">− 1D</button>
+    <button id="next" title="One dimension up">+ 1D</button>
+    <button id="speed" title="Playback speed">1×<span> speed</span></button>
+    <button id="more" aria-expanded="false">Options</button>
+    <div id="opts">
+      <button id="symmetric" aria-pressed="false" title="Look straight at the regular 2n-sided outline">Flat symmetric view</button>
+      <button id="turnHidden" aria-pressed="true" title="Turn the cube through directions that do not exist in 3D, which changes its shadow">Rotate through 4D+</button>
+      <button id="autoRotate" aria-pressed="true" title="Turn slowly in ordinary 3D">Auto-spin</button>
+      <button id="shell" aria-pressed="true" title="The faces, and from 7D the exact outline of the shadow">Glass</button>
+      <button id="edges" aria-pressed="true">Edges</button>
+      <button id="corners" aria-pressed="true">Corners</button>
+    </div>
+  </div>
+</section>
+
+<p id="hint">Drag to turn.<span> Scroll or pinch to zoom.</span></p>
+<p id="load">Loading the cube…</p>
+<p id="lost" hidden>The graphics were interrupted. They should come back in a moment; if not, reload the page.</p>
+
+<dialog id="about" aria-labelledby="aboutT">
+  <button id="close">Close</button>
+  <h2 id="aboutT">What you are looking at</h2>
+  <p>Each picture is a shadow. A 100-dimensional cube can’t fit in a 3D scene, but its shadow can, in the same way a wire cube casts a flat shadow on a wall.</p>
+  <h3>Growing a dimension</h3>
+  <p>Slide the whole shape along a brand-new direction, at right angles to every direction it already has. Corners double, and each corner leaves a trail that becomes a new edge. The new edges glow pale while they grow. That one rule takes a square to a cube, a cube to a tesseract, and so on to 100.</p>
+  <h3>Colour is direction</h3>
+  <p>Edges with the same colour are parallel in the real cube. An <i>n</i>-cube has exactly <i>n</i> edge directions, so it has <i>n</i> colours, though by 100D neighbouring ones are too close to tell apart.</p>
+  <h3>The glass is the exact outline</h3>
+  <p>From 7D up, the shell is the true edge of the shadow, worked out from scratch in every frame. It has <i>n</i>(<i>n</i> − 1) four-sided faces, which makes 9,900 at 100D. Every one is a real square face of the cube, seen at a slant.</p>
+  <h3>What gets drawn</h3>
+  <p>Every corner is drawn up to 15D and every edge up to 12D. After that the numbers double with every step, so the page draws a sample: 32,768 corners picked at random, and 200 Petrie polygons, which are closed walks along real edges that use every direction exactly twice. The lights running along them are only there to show the path.</p>
+  <h3>Why the middle glows</h3>
+  <p>A corner’s position in the shadow is a sum of <i>n</i> plus-or-minus steps, so the corners pile up in a bell curve. In high dimensions nearly all of them land close to the centre, and the shell is reached by almost none.</p>
+  <h3>Two choices of view</h3>
+  <p>Around 4D the view uses perspective in the fourth dimension, which is why the tesseract looks like a cube inside a cube. By 6D it has faded to a plain parallel projection from <i>n</i> dimensions down to three. Every shape is scaled to fit the screen; in real units a 100-cube is ten sides long from corner to corner.</p>
+  <h3>Keys</h3>
+  <p>Space plays, the arrows step, Shift with the arrows turns the cube, S switches the symmetric view, R resets the view, H hides the text, F goes full screen.</p>
+</dialog>
+<div id="fail" hidden><p>This page needs WebGL 2 to draw the cube, and this browser didn’t provide it. Try a current version of Chrome, Edge, Firefox or Safari with hardware acceleration turned on.</p></div>
+
+<script>
+{ // If the 3D library can't be fetched, say so instead of leaving a dead page.
+  const fail = () => { if (window.hypercube) return; load.hidden = true; const f = document.getElementById('fail'); if (f.hidden) { f.firstElementChild.textContent = 'The 3D library could not be loaded. Check the connection and reload the page.'; f.hidden = false; read.hidden = bar.hidden = true; document.getElementById('top').hidden = hint.hidden = true; } };
+  const load = document.getElementById('load'), read = document.getElementById('read'), bar = document.getElementById('bar'), hint = document.getElementById('hint');
+  addEventListener('error', e => { if (e.target.tagName === 'SCRIPT') fail(); }, true); setTimeout(fail, 30000);
+}
+</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

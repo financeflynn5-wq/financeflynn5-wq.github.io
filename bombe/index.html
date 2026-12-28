@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Bombe, working</title>
+<meta name="description" content="Alan Turing&#x27;s codebreaking machine, rebuilt part by part and working.">
+<meta property="og:title" content="The Bombe, working">
+<meta property="og:description" content="Alan Turing&#x27;s codebreaking machine, rebuilt part by part and working.">
+<meta property="og:image" content="https://financeflynn5-wq.github.io/img/bombe.jpg">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cabin:wght@400;600;700&family=Courier+Prime:wght@400;700&display=swap">
+<link rel="stylesheet" href="css/ui.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="view" aria-label="First-person view of the Bombe in Hut 11A"></canvas>
+
+<div id="cross" hidden></div>
+<div id="aim" hidden><b></b><span></span></div>
+<div id="beacon" hidden><i></i><span></span></div>
+
+<section id="card" class="paper folded" hidden aria-label="Job card">
+  <header><h2 id="jobname">Job</h2><button id="cardfold" aria-label="Show or hide all steps">+</button></header>
+  <ol id="steps"></ol>
+  <footer><button id="assist" class="main">Do this step for me <kbd>F</kbd></button><button id="auto">Run the whole job <kbd>P</kbd></button></footer>
+</section>
+
+<section id="menu" class="paper" hidden aria-label="Menu sheet">
+  <header><h2>Menu</h2><button id="menufold" aria-label="Put the menu away">×</button></header>
+  <div class="body"><svg id="graph" viewBox="0 0 340 250" role="img" aria-label="Menu diagram"></svg>
+  <div id="orders"></div><div id="links"></div><h3 id="stoph">Stops</h3><div id="stops"></div></div>
+</section>
+
+<div id="dash" hidden>
+  <div id="state"><b></b><span></span></div>
+  <div id="speeds" role="group" aria-label="Running speed"></div>
+  <div id="tools"><button data-do="menu">Menu <kbd>M</kbd></button><button data-do="more" aria-expanded="false">More</button></div>
+  <div id="tray" hidden><div id="tray2"><button data-do="gate">Gate <kbd>G</kbd></button><button data-do="xray">See inside <kbd>X</kbd></button><button data-do="live">Live current <kbd>L</kbd></button><button data-do="new">New message <kbd>N</kbd></button><button data-do="help">Help <kbd>H</kbd></button><button data-do="bare">Hide panels <kbd>U</kbd></button></div><p>Walk to</p><div id="places" role="group" aria-label="Walk to"></div></div>
+</div>
+<div id="toast" role="status"></div>
+<div id="strip" hidden><p class="tape"></p><p class="mean"></p><button>Carry on</button></div>
+<div id="study" hidden><h2></h2><p></p><label>Take it apart <input id="explode" type="range" min="0" max="1" step=".01" value="0"></label><button>Put it back <kbd>E</kbd></button></div>
+
+<div id="start">
+  <div class="in">
+    <h1>The Bombe</h1>
+    <p>Alan Turing’s codebreaking machine, rebuilt part by part and working. Nothing is scripted: current runs through whatever drums and cables you fit, and it stops when it finds an Enigma setting that could be right.</p>
+    <p id="load">Drawing the machine…</p>
+    <div class="go"><button id="enter" class="main" disabled>Step up to the machine</button><button id="watch" disabled>Watch it break a message</button></div>
+    <p class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk <kbd>mouse</kbd> look <kbd>click</kbd> use <kbd>wheel</kbd> turn drums <kbd>right button</kbd> lean in <kbd>F</kbd> do the step for me</p>
+  </div>
+</div>
+
+<dialog id="desk" aria-labelledby="deskh"></dialog>
+<dialog id="typex" aria-labelledby="typexh"></dialog>
+<dialog id="help" aria-labelledby="helph"></dialog>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Doom Town</title>
+<meta name="description" content="Pick a bomb, pick a street, and see what the physics says.">
+<meta property="og:title" content="Doom Town">
+<meta property="og:description" content="Pick a bomb, pick a street, and see what the physics says.">
+<meta property="og:image" content="https://financeflynn5-wq.github.io/img/doom-town.jpg">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="./css/ui.css">
+</head>
+<body>
+<canvas id="gl" aria-label="3D city"></canvas>
+<canvas id="ov" aria-hidden="true"></canvas>
+
+<div id="ui" hidden>
+  <header id="top">
+    <h1>Doom Town</h1>
+    <nav id="views" aria-label="Where to watch from">
+      <button data-v="best">Best seat</button><button data-v="street">Street</button><button data-v="roof">Rooftop</button><button data-v="zero">Ground zero</button><button data-v="far">Far away</button>
+    </nav>
+    <div id="sys">
+      <button id="bReport" aria-expanded="true">Report</button><button id="bSet" aria-expanded="false">Settings</button><button id="bHelp" aria-expanded="false">Help</button>
+    </div>
+  </header>
+
+  <p id="count" role="status"></p>
+
+  <section id="logS" hidden><h2>What just happened</h2><ol id="log" aria-live="polite"></ol></section>
+
+  <aside id="report" aria-label="Damage report">
+    <section id="here"><h2>Where you are standing</h2><dl id="hereL"></dl><p id="verdict"></p></section>
+    <section id="dmg"><h2>Damage so far</h2><dl id="dmgL"></dl></section>
+  </aside>
+
+  <div id="insp" hidden><button id="inspX" aria-label="Close">Close</button><h2 id="inspT"></h2><p id="inspD"></p><ul id="inspL"></ul></div>
+
+  <div id="settings" class="pop" hidden>
+    <h2>Settings</h2>
+    <fieldset><legend>Time of day</legend><div class="seg" id="sTime"><button data-t="day" aria-pressed="true">Day</button><button data-t="dusk">Dusk</button><button data-t="night">Night</button></div></fieldset>
+    <fieldset><legend>Air</legend><div class="seg" id="sAir"><button data-a="1" aria-pressed="true">Humid</button><button data-a="0">Dry</button></div><p>Humid air makes the white condensation dome behind the shock.</p></fieldset>
+    <fieldset><legend>Picture quality</legend><div class="seg" id="sQ"><button data-q="auto" aria-pressed="true">Auto</button><button data-q="low">Low</button><button data-q="mid">Medium</button><button data-q="high">High</button></div></fieldset>
+    <label class="row"><span>Damage rings on the ground</span><input type="checkbox" id="sRings" checked></label>
+    <label class="row"><span>Volume</span><input type="range" id="sVol" min="0" max="1" step=".01" value=".9"></label>
+    <p class="warn">Blasts are loud and flash bright white.</p>
+  </div>
+
+  <div id="help" class="pop" hidden>
+    <h2>How to play</h2>
+    <ol><li>Pick a bomb at the bottom. The camera moves to a good seat for it.</li><li>Click a street or building to aim.</li><li>Press Drop, or the space bar.</li><li>Click a mannequin or a car to see what happened to it.</li></ol>
+    <table><tbody>
+      <tr><th>Look around</th><td>Drag</td></tr><tr><th>Move</th><td>W A S D, or arrow keys</td></tr><tr><th>Up and down</th><td>E and Q</td></tr><tr><th>Move faster</th><td>Hold Shift</td></tr><tr><th>Forward and back</th><td>Scroll or pinch</td></tr><tr><th>Pause</th><td>P</td></tr><tr><th>Rebuild the city</th><td>R</td></tr><tr><th>Hide the controls</th><td>H</td></tr>
+    </tbody></table>
+    <h2>Where the physics comes from</h2>
+    <p>Blast pressure, arrival time and duration follow the Kingery-Bulmash curves for conventional explosives and the Defense Nuclear Agency 1-kiloton standard for nuclear ones. Heat, fireballs and radiation follow Glasstone and Dolan, <i>The Effects of Nuclear Weapons</i> (1977). Injuries use the published TNO probability curves. Buildings sway and fail as single-spring models with typical strengths. Clouds come from a fluid solver that runs while you watch.</p>
+    <p>It leaves out shock waves channelling down streets, fallout and spreading city fires. Bursts stop at 10 km up, because the thin air above that changes how a blast behaves. Building strengths are averages, so a single building could do better or worse.</p>
+  </div>
+
+  <div id="custom" class="pop" hidden>
+    <h2>Your own bomb</h2>
+    <label class="col"><span>Yield <output id="cYo"></output></span><input type="range" id="cY" min="-1" max="11" step=".02" value="7"></label>
+    <label class="col"><span>Burst height <output id="cHo"></output></span><input type="range" id="cH" min="0" max="1" step=".005" value="0"></label>
+    <fieldset><legend>Type</legend><div class="seg" id="cT"><button data-n="0">Conventional</button><button data-n="1" aria-pressed="true">Nuclear</button></div></fieldset>
+  </div>
+
+  <footer id="bar">
+    <div id="rail" role="listbox" aria-label="Bombs"></div>
+    <div id="ctl">
+      <div id="sel"><strong id="wN"></strong><span id="wD"></span></div>
+      <div id="time" role="group" aria-label="Speed of time">
+        <button id="tP" aria-pressed="false">Pause</button><button id="tS" aria-label="Slower">Slower</button><output id="tO">1×</output><button id="tF" aria-label="Faster">Faster</button><button id="tA" aria-pressed="true">Auto</button>
+      </div>
+      <button id="bReset">Rebuild city</button>
+      <button id="bDrop">Drop</button>
+    </div>
+  </footer>
+  <div id="stick" aria-hidden="true"><i></i></div>
+</div>
+
+<div id="load" role="status"><strong>Doom Town</strong><span id="loadT">Building the city</span><div id="loadB"><i></i></div></div>
+<div id="fail" hidden><h2>This needs WebGL 2</h2><p id="failT"></p></div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
