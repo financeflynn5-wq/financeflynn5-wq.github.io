@@ -55,6 +55,26 @@ window.GAMES = [
     colors: ["#2fae4a", "#ffe14d"],
   },
   {
+    id: "ochre",
+    title: "Ochre",
+    status: "playable",
+    genre: "Planet survival",
+    engine: "WebGPU",
+    model: "Opus 5.6",
+    tagline: "Alone on a red planet. Explore it, live through it, get home.",
+    description: [
+      "Story: repair an old station, drive a buggy that turns into a submarine, and explore desert, forest, snow, a volcano and a clear deep lake. Collect samples and face what lives there.",
+      "Survival: start with almost nothing. Search towns, camps and wrecks for guns, food and clean water, craft what you need, and find the parts to fly home. Die and you lose what you carry.",
+      "Built by Claude Opus 5.6. You need Chrome or Edge on a computer. The first start downloads 150 to 260 MB, so give it a few minutes. If it runs slowly, pick a lower graphics level in the settings.",
+    ],
+    controls: "WASD to move, mouse to look, click to use and shoot, Q shows the way, Tab for your bag, C to crouch, V calls the rover in the story, P to pause.",
+    play: "https://financeflynn5-wq.github.io/ochre/",
+    // Opens in its own tab: it needs the whole screen
+    embed: false,
+    image: "img/ochre.jpg",
+    colors: ["#c8642b", "#2a1510"],
+  },
+  {
     id: "character-creator",
     title: "Likeness: Character Creator",
     short: "Character Creator",
