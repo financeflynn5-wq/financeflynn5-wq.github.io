@@ -21,9 +21,9 @@ window.COMPETITION = {
   opensLabel: "Monday, December 21",
   deadline: "2027-01-01T23:59:00-05:00",
   deadlineLabel: "Friday, January 1 at 11:59 PM ET",
-  reviewStart: "2027-01-02T12:00:00-05:00",
-  reviewLabel: "Saturday, January 2, live on stream",
-  reviewShort: "Saturday, Jan 2",
+  reviewStart: "2027-01-01T12:00:00-05:00",
+  reviewLabel: "Friday, January 1, live on stream",
+  reviewShort: "Friday, Jan 1",
   pollEnd: "the end of Monday, January 4",
   // Only people already in the Discord before this date can vote
   voterCutoff: "Monday, December 21",
