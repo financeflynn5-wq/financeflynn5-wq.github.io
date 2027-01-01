@@ -143,7 +143,7 @@
         `<a class="comp-teaser reveal" href="competition.html">
           <span class="label">New · Flynn Jam 2</span>
           <b>Made a game? Enter it and I'll play it live on stream January 1.</b>
-          <span class="sub">Win $50 of Robux or a $50 gift card, plus your name on my overlay. Entries close tonight, December 31, at 11:59 PM ET.</span>
+          <span class="sub">Win $50 of Robux or a $50 gift card, plus your name on my overlay. Entries close Thursday, December 31 at 11:59 PM ET.</span>
           <span class="btn fire">Enter now</span>
         </a>`
       );
